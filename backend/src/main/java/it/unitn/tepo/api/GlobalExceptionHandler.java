@@ -1,14 +1,17 @@
 package it.unitn.tepo.api;
 
+import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import java.net.URI;
 import java.time.Instant;
-import java.util.Map;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -16,29 +19,45 @@ public class GlobalExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @ExceptionHandler(IllegalArgumentException.class)
-    public ResponseEntity<Map<String, Object>> handleBadRequest(IllegalArgumentException ex) {
+    public ResponseEntity<ProblemDetail> handleBadRequest(IllegalArgumentException ex, HttpServletRequest request) {
         log.warn("Bad request: {}", ex.getMessage());
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body(400, ex.getMessage()));
+        return problem(HttpStatus.BAD_REQUEST, "Richiesta non valida", ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ProblemDetail> handleUnreadable(HttpMessageNotReadableException ex, HttpServletRequest request) {
+        log.warn("Corpo della richiesta non leggibile: {}", ex.getMessage());
+        return problem(HttpStatus.BAD_REQUEST, "Richiesta non valida",
+                "Il corpo della richiesta non e un JSON valido per questo endpoint", request);
     }
 
     @ExceptionHandler(IllegalStateException.class)
-    public ResponseEntity<Map<String, Object>> handleState(IllegalStateException ex) {
+    public ResponseEntity<ProblemDetail> handleState(IllegalStateException ex, HttpServletRequest request) {
         log.error("Errore di stato: {}", ex.getMessage(), ex);
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(body(500, ex.getMessage()));
+        return problem(HttpStatus.INTERNAL_SERVER_ERROR, "Errore interno", ex.getMessage(), request);
     }
 
     @ExceptionHandler(RuntimeException.class)
-    public ResponseEntity<Map<String, Object>> handleRuntime(RuntimeException ex) {
+    public ResponseEntity<ProblemDetail> handleRuntime(RuntimeException ex, HttpServletRequest request) {
         log.error("Runtime error: {}", ex.getMessage(), ex);
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(body(500, ex.getClass().getSimpleName() + ": " + ex.getMessage()));
+        return problem(HttpStatus.INTERNAL_SERVER_ERROR, "Errore interno",
+                ex.getClass().getSimpleName() + ": " + safeMessage(ex), request);
     }
 
-    private Map<String, Object> body(int status, String message) {
-        return Map.of(
-                "timestamp", Instant.now().toString(),
-                "status", status,
-                "message", message
-        );
+    private ResponseEntity<ProblemDetail> problem(HttpStatus status, String title, String detail,
+                                                  HttpServletRequest request) {
+        ProblemDetail body = ProblemDetail.forStatusAndDetail(status,
+                detail == null || detail.isBlank() ? title : detail);
+        body.setTitle(title);
+        body.setType(URI.create("https://tepobozza.onrender.com/problems/" + status.value()));
+        if (request != null) {
+            body.setInstance(URI.create(request.getRequestURI()));
+        }
+        body.setProperty("timestamp", Instant.now().toString());
+        return ResponseEntity.status(status).body(body);
+    }
+
+    private static String safeMessage(RuntimeException ex) {
+        return ex.getMessage() == null ? "nessun dettaglio disponibile" : ex.getMessage();
     }
 }
