@@ -184,4 +184,20 @@ describe('ImportPage', () => {
     expect(screen.getByRole('heading', { name: 'Import CSV edifici' })).toBeInTheDocument();
     expect(screen.getByLabelText(/Contenuto CSV/i)).toHaveValue('id,name\nBLD-1,Scuola');
   });
+
+  it('invia il token amministratore nelle richieste di import', async () => {
+    const inits: (RequestInit | undefined)[] = [];
+    stubFetch((input, init) => {
+      inits.push(init);
+      return csvHandler(PREVIEW_OK, COMMIT)(input, init);
+    });
+    renderPage();
+
+    await userEvent.type(screen.getByLabelText(/Token amministratore/i), 'segreto');
+    await loadExampleAndValidate();
+
+    expect(inits.length).toBeGreaterThan(0);
+    const headers = inits[0]?.headers as Record<string, string>;
+    expect(headers['X-Admin-Token']).toBe('segreto');
+  });
 });
