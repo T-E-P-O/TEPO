@@ -26,6 +26,17 @@ jobs:
           cd backend
           mvn -B clean test
 
+      - name: Export OpenAPI spec (oas3.yaml)
+        run: |
+          cd backend
+          mvn -B test -Dtest=OpenApiSpecExportTest -Dtepo.export.oas3=true
+
+      - name: Upload OpenAPI spec
+        uses: actions/upload-artifact@v4
+        with:
+          name: oas3
+          path: backend/target/oas3.yaml
+
   test-frontend:
     name: Frontend Tests (React + Vitest)
     runs-on: ubuntu-latest

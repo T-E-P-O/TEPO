@@ -1,13 +1,13 @@
 # TEPO — Trento Energy Portfolio Optimizer
 
 [![CI](https://github.com/T-E-P-O/TEPO/actions/workflows/ci.yml/badge.svg)](https://github.com/T-E-P-O/TEPO/actions)
-[![Render](https://img.shields.io/badge/Render-Live%20Demo-46E3B7?logo=render&logoColor=white)](https://tepo.onrender.com)
+[![Render](https://img.shields.io/badge/Render-Live%20Demo-46E3B7?logo=render&logoColor=white)](https://tepobozza.onrender.com)
 
 Decision Support System per la selezione ottima di portafogli di interventi di efficientamento energetico sul patrimonio edilizio del Comune di Trento.
 
 - **Principio architetturale:** *L'AI propone. L'utente confronta. Il Comune decide.*
 - **Dataset:** DEMO — dati sintetici (100 edifici, 300 interventi, 6 tipologie). Nessun dato reale del Comune di Trento è incluso.
-- **Live Demo Cloud:** [https://tepo.onrender.com](https://tepo.onrender.com)
+- **Live Demo Cloud:** [https://tepobozza.onrender.com](https://tepobozza.onrender.com)
 - **Repository Deliverable D1:** [https://github.com/T-E-P-O/D1](https://github.com/T-E-P-O/D1)
 - **Deploy Blueprint:** Specificato in `render.yaml` per deployment automatico su [onrender.com](https://onrender.com).
 
@@ -35,11 +35,11 @@ Progetto accademico sviluppato per il corso di **Ingegneria del Software** dell'
 - **Catalogo Edifici e Interventi:** Gestione di edifici comunali e interventi con indicazione permanente della provenienza del dato (*Sintetico/Demo*).
 - **Cartografia Interattiva:** Mappa geografica di Trento basata su Leaflet con tematizzazione, geolocalizzazione degli edifici e stato di selezione visivo proporzionale all'investimento.
 - **Scenario Builder:** Configurazione guidata del budget, obiettivo prioritario (energia, euro, CO₂) e vincoli di esclusione o prerequisito.
-- **Ottimizzazione Esatta con OR-Tools CP-SAT:** Risoluzione certificata del problema di Knapsack/MILP binario con tie-break lessicografico canonico a 4 passi (massimizzazione obiettivo $\to$ minimizzazione costo $\to$ massimizzazione numero interventi $\to$ identificativo deterministico).
+- **Ottimizzazione Esatta con OR-Tools CP-SAT:** Risoluzione certificata del problema di Knapsack/MILP binario con tie-break lessicografico canonico a 4 passi (massimizzazione obiettivo $\to$ minimizzazione costo $\to$ minimizzazione numero interventi $\to$ selezione lessicografica deterministica).
 - **Motore di Spiegazione Deterministico:** Reason code chiari e verificabili per ogni intervento incluso o escluso (barriere locali di budget, incompatibilità o saturazione vincoli).
 - **Confronto Scenari What-If (Slot A / B):** Analisi comparativa affiancata con calcolo automatico dei delta ($B - A$) su spesa, risparmio kWh, risparmio economico ed emissioni evitate.
 - **Analisi di Sensibilità sul Budget:** Sweep deterministico su griglia configurabile (da 3 a 51 punti) per classificare gli interventi in *stabili* (sempre selezionati / mai selezionati) o *oscillanti*.
-- **Importazione Dati da CSV:** Procedura guidata in tre passi (Contenuto, Validazione atomica a secco, Import) con parsing robusto di separatori, codifiche e quote.
+- **Importazione Dati da CSV:** Procedura guidata in tre passi (Contenuto, Validazione a secco con anteprima e motivi di scarto, Import) con parsing robusto di separatori, codifiche e quote.
 - **Assistente AI con Fallback Deterministico:** Modulo opzionale human-in-the-loop per tradurre richieste in linguaggio naturale in parametri di scenario. L'AI non scrive mai sul database e non applica modifiche senza conferma esplicita dell'utente.
 
 ---
@@ -51,11 +51,11 @@ L'architettura di TEPO è stata selezionata per soddisfare i rigorosi requisiti 
 | Livello | Tecnologia | Motivazione Tecnica |
 |---|---|---|
 | **Backend** | Java 21, Spring Boot 3.3.4 | Robustezza enterprise, gestione avanzata dei thread e runtime nativo per il solver. |
-| **Ottimizzatore** | Google OR-Tools CP-SAT 9.11 | Risoluzione esatta Knapsack/MILP binario con vincoli logici booleani (`OnlyEnforceIf`). Assente in Node.js. |
+| **Ottimizzatore** | Google OR-Tools CP-SAT 9.11 | Risoluzione esatta del modello binario con vincoli lineari e logici; tie-break canonico in quattro passi (obiettivo, costo minimo, numero minimo di interventi, selezione lessicografica). |
 | **Database** | PostgreSQL 16 | Vincoli di integrità referenziale (`FOREIGN KEY`, incompatibilità, prerequisiti) e transazionalità ACID. |
 | **Migrazioni** | Flyway | Evoluzione deterministica e versionata dello schema relazionale (`V1__init.sql`, `V2__optimization_runs.sql`). |
 | **Frontend** | React 18, TypeScript, Vite | UI reattiva, tipizzazione statica completa a tempo di compilazione senza errori di runtime. |
-| **Design System** | Strumento Civico (CSS puro) | Doppio registro visivo (*Relazione* carta / *Sala operativa* grafite), conforme alle linee guida WCAG 2.1 AA. |
+| **Design System** | Strumento Civico (CSS puro) | Doppio registro visivo (*Relazione* carta / *Sala operativa* grafite), progettato seguendo le linee guida WCAG 2.1 AA (contrasti e focus verificati manualmente; audit automatico non eseguito). |
 | **Mappe** | Leaflet + OpenStreetMap (CartoDB opzionale) | Rendering cartografico georeferenziato ad alte prestazioni e supporto temi chiaro/scuro. |
 | **API Docs** | springdoc-openapi (Swagger UI) | Documentazione interattiva OpenAPI v3 accessibile direttamente a runtime. |
 | **Infrastruttura** | Docker Compose, Render Blueprint | Containerizzazione multi-stage per collaudo locale e deploy su cloud PaaS. |
@@ -77,7 +77,7 @@ TEPO/
 │   ├── src/main/resources/
 │   │   ├── application.yaml    # Configurazione Spring Boot e porta dinamica
 │   │   └── db/migration/       # Script migrazione Flyway (V1, V2)
-│   ├── src/test/java/          # Suite di test backend (119 test automatici verdi)
+│   ├── src/test/java/          # Suite di test backend (138 test automatici)
 │   ├── Dockerfile              # Immagine multi-stage backend (Maven + JRE 21)
 │   └── pom.xml
 ├── frontend/
@@ -86,7 +86,7 @@ TEPO/
 │   ├── src/components/         # Shell applicativa, componenti UI, grafici SVG
 │   ├── src/services/           # Client API REST tipizzato e store di sessione
 │   ├── src/styles/             # Token design system Strumento Civico e stili di vista
-│   ├── src/test/               # Suite di test frontend Vitest (69 test automatici verdi)
+│   ├── src/test/               # Suite di test frontend Vitest (70 test automatici)
 │   ├── Dockerfile              # Immagine multi-stage frontend (Node.js + Nginx)
 │   ├── nginx.conf              # Reverse proxy Nginx per routing e proxy API
 │   └── package.json
@@ -136,7 +136,7 @@ npm run dev
 ### 3. Deploy su Render (onrender.com)
 L'applicazione è distribuita e attiva in ambiente demo su Render all'indirizzo:
 
-> 🌐 **[https://tepo.onrender.com](https://tepo.onrender.com)**
+> 🌐 **[https://tepobozza.onrender.com](https://tepobozza.onrender.com)**
 
 Il repository include il file di specifica `render.yaml` conforme ai Blueprint Infrastructure-as-Code di Render per orchestrare:
 1. un **unico Web Service Docker** full-stack (Spring Boot, che serve anche il bundle React) con porta dinamica `${PORT:8080}` e health check su `/api/scenarios/ping`;
@@ -148,12 +148,12 @@ Il repository include il file di specifica `render.yaml` conforme ai Blueprint I
 
 Il progetto è corredato da una copertura completa di test automatici che certificano la correttezza di ogni strato applicativo:
 
-- **Backend (119 test):** Unit test del solver CP-SAT, test del tie-break deterministico, test delle barriere di spiegazione, test di validazione importazione CSV e test transazionali con database in-memory H2.
+- **Backend (138 test):** Unit test del solver CP-SAT, test del tie-break deterministico, test delle barriere di spiegazione, test di validazione importazione CSV e test transazionali con database in-memory H2.
   ```bash
   cd backend && mvn test
   # Su Windows ARM64 (Snapdragon): .\scripts\test-backend.ps1
   ```
-- **Frontend (69 test):** Test di integrazione delle viste, componenti del design system, gestione della sessione A/B e formattazione con Vitest e React Testing Library.
+- **Frontend (70 test):** Test di integrazione delle viste, componenti del design system, gestione della sessione A/B e formattazione con Vitest e React Testing Library.
   ```bash
   cd frontend && npm test
   ```
