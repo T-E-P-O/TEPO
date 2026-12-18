@@ -28,11 +28,11 @@ class OpenApiSpecExportTest {
 
     @Test
     void exportOpenApiYaml() throws Exception {
-        String yaml = mockMvc.perform(get("/v3/api-docs.yaml"))
+        byte[] yaml = mockMvc.perform(get("/v3/api-docs.yaml"))
                 .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
+                .andReturn().getResponse().getContentAsByteArray();
         Path out = Path.of("target", "oas3.yaml");
         Files.createDirectories(out.getParent());
-        Files.writeString(out, yaml);
+        Files.write(out, yaml);
     }
 }
