@@ -1,0 +1,7 @@
+# Profilo demo pubblica: documentazione interattiva disabilitata.
+# La specifica API di consegna e il file oas3.yaml nella radice del repository.
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
