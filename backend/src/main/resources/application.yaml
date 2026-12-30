@@ -26,6 +26,10 @@ springdoc:
     tagsSorter: alpha
 
 tepo:
+  admin:
+    token: ${TEPO_ADMIN_TOKEN:}
+  cors:
+    allowed-origins: ${TEPO_CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:4173}
   solver:
     primary-timeout-seconds: ${TEPO_SOLVER_PRIMARY_TIMEOUT:10}
     secondary-timeout-seconds: ${TEPO_SOLVER_SECONDARY_TIMEOUT:3}
