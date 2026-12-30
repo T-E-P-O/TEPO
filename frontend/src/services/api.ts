@@ -183,18 +183,24 @@ export function runSensitivityBudget(
 
 // Import CSV
 
-export function validateImport(content: string): Promise<ImportPreview> {
+function importBody(content: string, adminToken: string): RequestInit {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (adminToken.trim()) headers['X-Admin-Token'] = adminToken.trim();
+  return { method: 'POST', headers, body: JSON.stringify({ content }) };
+}
+
+export function validateImport(content: string, adminToken = ''): Promise<ImportPreview> {
   return request<ImportPreview>(
     `${BASE}/imports/buildings/validate`,
-    jsonBody({ content }),
+    importBody(content, adminToken),
     { timeoutMs: 45_000, errorPrefix: 'Validazione fallita' }
   );
 }
 
-export function commitImport(content: string): Promise<ImportResult> {
+export function commitImport(content: string, adminToken = ''): Promise<ImportResult> {
   return request<ImportResult>(
     `${BASE}/imports/buildings/commit`,
-    jsonBody({ content }),
+    importBody(content, adminToken),
     { timeoutMs: 60_000, errorPrefix: 'Import fallito' }
   );
 }

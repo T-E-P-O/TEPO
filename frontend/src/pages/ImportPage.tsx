@@ -42,6 +42,9 @@ export default function ImportPage() {
   const [validating, setValidating] = useState(false);
   const [committing, setCommitting] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [adminToken, setAdminToken] = useState(
+    () => window.sessionStorage.getItem('tepo-admin-token') ?? ''
+  );
 
   const trimmed = content.trim();
   const currentStep = result ? 3 : preview ? 2 : 1;
@@ -98,7 +101,7 @@ export default function ImportPage() {
     setError(null);
     setResult(null);
     try {
-      const next = await validateImport(content);
+      const next = await validateImport(content, adminToken);
       setPreview(next);
       if (next.invalid > 0) {
         toast.push({
@@ -127,7 +130,7 @@ export default function ImportPage() {
     setCommitting(true);
     setError(null);
     try {
-      const next = await commitImport(content);
+      const next = await commitImport(content, adminToken);
       setResult(next);
       toast.push({
         kind: next.skipped > 0 ? 'warn' : 'ok',
@@ -231,6 +234,25 @@ export default function ImportPage() {
               : `${content.split('\n').length} righe nel buffer, ${trimmed.length} caratteri.`}
           </p>
         </div>
+
+        <Field
+          label="Token amministratore"
+          htmlFor="import-token"
+          help="L'import modifica il catalogo: richiede il token amministratore del server. Senza token la demo pubblica rifiuta la scrittura."
+        >
+          <input
+            id="import-token"
+            className="input"
+            type="password"
+            autoComplete="off"
+            value={adminToken}
+            placeholder="Token amministratore"
+            onChange={(event) => {
+              setAdminToken(event.target.value);
+              window.sessionStorage.setItem('tepo-admin-token', event.target.value);
+            }}
+          />
+        </Field>
 
         <div className="import-actions">
           <button
