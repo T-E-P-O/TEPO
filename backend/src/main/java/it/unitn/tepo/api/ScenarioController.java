@@ -29,19 +29,30 @@ public class ScenarioController {
             @PathVariable String id,
             @RequestBody OptimizeRequest request) {
 
+        if (request.candidateOptionIds() == null || request.candidateOptionIds().isEmpty()) {
+            throw new IllegalArgumentException("candidateOptionIds obbligatorio e non vuoto");
+        }
+        if (request.objective() == null) {
+            throw new IllegalArgumentException("objective obbligatorio");
+        }
+        if (request.budgetCents() < 0) {
+            throw new IllegalArgumentException("budgetCents non puo essere negativo");
+        }
+        if (request.maxNumber() != null && request.maxNumber() < 0) {
+            throw new IllegalArgumentException("maxNumber non puo essere negativo");
+        }
+
         List<ScenarioConstraint> constraints = new ArrayList<>();
         if (request.incompatibilities() != null) {
             for (var pair : request.incompatibilities()) {
-                if (pair.size() >= 2) {
-                    constraints.add(new ScenarioConstraint.IncompatibilityConstraint(pair.get(0), pair.get(1)));
-                }
+                constraints.add(new ScenarioConstraint.IncompatibilityConstraint(
+                        pairFirst(pair, "incompatibilities"), pairSecond(pair, "incompatibilities")));
             }
         }
         if (request.prerequisites() != null) {
             for (var pair : request.prerequisites()) {
-                if (pair.size() >= 2) {
-                    constraints.add(new ScenarioConstraint.PrerequisiteConstraint(pair.get(0), pair.get(1)));
-                }
+                constraints.add(new ScenarioConstraint.PrerequisiteConstraint(
+                        pairFirst(pair, "prerequisites"), pairSecond(pair, "prerequisites")));
             }
         }
         if (request.maxNumber() != null && request.maxNumberOptionIds() != null
@@ -58,6 +69,21 @@ public class ScenarioController {
                 new HashSet<>(request.candidateOptionIds())
         );
         return ResponseEntity.ok(result);
+    }
+
+    private static String pairFirst(List<String> pair, String field) {
+        return pairElement(pair, 0, field);
+    }
+
+    private static String pairSecond(List<String> pair, String field) {
+        return pairElement(pair, 1, field);
+    }
+
+    private static String pairElement(List<String> pair, int index, String field) {
+        if (pair == null || pair.size() < 2 || pair.get(index) == null || pair.get(index).isBlank()) {
+            throw new IllegalArgumentException(field + ": ogni coppia deve contenere due identificativi validi");
+        }
+        return pair.get(index);
     }
 
     public record OptimizeRequest(
