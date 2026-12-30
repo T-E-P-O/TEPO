@@ -1,0 +1,769 @@
+openapi: 3.0.1
+info:
+  title: TEPO — Trento Energy Portfolio Optimizer
+  description: API REST per il Decision Support System di selezione di portafogli
+    energetici. Dataset demo sintetico. L'AI propone. L'utente confronta. Il Comune
+    decide.
+  license:
+    name: Progetto accademico — Università di Trento
+  version: 0.1.0
+servers:
+- url: http://localhost
+  description: Generated server url
+paths:
+  /api/buildings/{id}:
+    get:
+      tags:
+      - building-controller
+      operationId: get_2
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Building"
+    put:
+      tags:
+      - building-controller
+      operationId: update
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Building"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Building"
+    delete:
+      tags:
+      - building-controller
+      operationId: delete
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+  /api/sensitivity/{scenarioId}/budget:
+    post:
+      tags:
+      - sensitivity-controller
+      operationId: budget
+      parameters:
+      - name: scenarioId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Request"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Result"
+  /api/scenarios/{id}/optimize:
+    post:
+      tags:
+      - scenario-controller
+      operationId: optimize
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OptimizeRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/OptimizationResult"
+  /api/interventions:
+    get:
+      tags:
+      - intervention-controller
+      operationId: list_1
+      parameters:
+      - name: buildingId
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/InterventionOption"
+    post:
+      tags:
+      - intervention-controller
+      operationId: create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InterventionOption"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/InterventionOption"
+  /api/imports/buildings/validate:
+    post:
+      tags:
+      - import-controller
+      operationId: validateBuildings
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CsvPayload"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ImportPreview"
+  /api/imports/buildings/commit:
+    post:
+      tags:
+      - import-controller
+      operationId: commitBuildings
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CsvPayload"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties:
+                  type: object
+  /api/buildings:
+    get:
+      tags:
+      - building-controller
+      operationId: list_2
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Building"
+    post:
+      tags:
+      - building-controller
+      operationId: create_1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Building"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Building"
+  /api/ai/propose:
+    post:
+      tags:
+      - ai-controller
+      operationId: propose
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AiProposalRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ScenarioProposal"
+  /api/scenarios/ping:
+    get:
+      tags:
+      - scenario-controller
+      operationId: ping
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties:
+                  type: string
+  /api/runs:
+    get:
+      tags:
+      - audit-controller
+      operationId: list
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OptimizationRun"
+  /api/runs/{id}:
+    get:
+      tags:
+      - audit-controller
+      operationId: get
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/OptimizationRun"
+  /api/runs/scenario/{scenarioId}:
+    get:
+      tags:
+      - audit-controller
+      operationId: byScenario
+      parameters:
+      - name: scenarioId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OptimizationRun"
+  /api/map/buildings:
+    get:
+      tags:
+      - map-controller
+      operationId: mapBuildings
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Building"
+  /api/interventions/{id}:
+    get:
+      tags:
+      - intervention-controller
+      operationId: get_1
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/InterventionOption"
+  /api/intervention-types:
+    get:
+      tags:
+      - intervention-controller
+      operationId: types
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/InterventionType"
+  /api/ai/status:
+    get:
+      tags:
+      - ai-controller
+      operationId: status
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/AiStatusResponse"
+components:
+  schemas:
+    Building:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        address:
+          type: string
+        municipality:
+          type: string
+        latitude:
+          type: number
+          format: double
+        longitude:
+          type: number
+          format: double
+        buildingType:
+          type: string
+        surfaceM2:
+          type: number
+          format: double
+        annualEnergyConsumptionKwh:
+          type: number
+          format: double
+        annualEnergyCostEur:
+          type: number
+          format: double
+        annualCo2Kg:
+          type: number
+          format: double
+        provenance:
+          type: string
+          enum:
+          - REAL
+          - SYNTHETIC
+          - MIXED
+    Request:
+      required:
+      - candidateOptionIds
+      - objective
+      type: object
+      properties:
+        baseBudgetCents:
+          minimum: 0
+          type: integer
+          format: int64
+        objective:
+          type: string
+          enum:
+          - ENERGY_SAVING
+          - ECONOMIC_SAVING
+          - CO2_REDUCTION
+        candidateOptionIds:
+          type: array
+          items:
+            type: string
+        points:
+          maximum: 51
+          minimum: 3
+          type: integer
+          format: int32
+        minFactor:
+          type: number
+          format: double
+        maxFactor:
+          type: number
+          format: double
+    Point:
+      type: object
+      properties:
+        budgetCents:
+          type: integer
+          format: int64
+        solverStatus:
+          type: string
+        optimalityProven:
+          type: boolean
+        objectiveValue:
+          type: integer
+          format: int64
+        totalInvestmentCents:
+          type: integer
+          format: int64
+        remainingBudgetCents:
+          type: integer
+          format: int64
+        numSelected:
+          type: integer
+          format: int32
+        selectedOptionsId:
+          type: array
+          items:
+            type: string
+    Result:
+      type: object
+      properties:
+        objective:
+          type: string
+        baseBudgetCents:
+          type: integer
+          format: int64
+        minBudgetCents:
+          type: integer
+          format: int64
+        maxBudgetCents:
+          type: integer
+          format: int64
+        points:
+          type: integer
+          format: int32
+        grid:
+          type: array
+          items:
+            $ref: "#/components/schemas/Point"
+        alwaysSelected:
+          type: array
+          items:
+            type: string
+        neverSelected:
+          type: array
+          items:
+            type: string
+        swing:
+          type: array
+          items:
+            type: string
+    OptimizeRequest:
+      type: object
+      properties:
+        budgetCents:
+          type: integer
+          format: int64
+        objective:
+          type: string
+          enum:
+          - ENERGY_SAVING
+          - ECONOMIC_SAVING
+          - CO2_REDUCTION
+        candidateOptionIds:
+          type: array
+          items:
+            type: string
+        incompatibilities:
+          type: array
+          items:
+            type: array
+            items:
+              type: string
+        prerequisites:
+          type: array
+          items:
+            type: array
+            items:
+              type: string
+        maxNumber:
+          type: integer
+          format: int32
+        maxNumberOptionIds:
+          type: array
+          items:
+            type: string
+    Explanation:
+      type: object
+      properties:
+        optionId:
+          type: string
+        reasonCode:
+          type: string
+        message:
+          type: string
+    OptimizationResult:
+      type: object
+      properties:
+        runId:
+          type: string
+        problemHash:
+          type: string
+        selectedOptionsId:
+          type: array
+          items:
+            type: string
+        excludedOptionsId:
+          type: array
+          items:
+            type: string
+        totalInvestmentCents:
+          type: integer
+          format: int64
+        remainingBudgetCents:
+          type: integer
+          format: int64
+        objectiveValue:
+          type: integer
+          format: int64
+        totalEnergySavingScaled:
+          type: integer
+          format: int64
+        totalEconomicSavingCents:
+          type: integer
+          format: int64
+        totalCo2ReductionScaled:
+          type: integer
+          format: int64
+        solverStatus:
+          type: string
+          enum:
+          - OPTIMAL
+          - FEASIBLE
+          - INFEASIBLE
+          - UNKNOWN
+          - MODEL_INVALID
+        optimalityProven:
+          type: boolean
+        canonicalTieBreakCompleted:
+          type: boolean
+        explanations:
+          type: array
+          items:
+            $ref: "#/components/schemas/Explanation"
+    InterventionOption:
+      type: object
+      properties:
+        id:
+          type: string
+        buildingId:
+          type: string
+        interventionTypeId:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        investmentCostCents:
+          type: integer
+          format: int64
+        annualEnergySavingScaled:
+          type: integer
+          format: int64
+        annualEconomicSavingCents:
+          type: integer
+          format: int64
+        annualCo2ReductionScaled:
+          type: integer
+          format: int64
+        provenance:
+          type: string
+          enum:
+          - REAL
+          - SYNTHETIC
+          - MIXED
+        source:
+          type: string
+        revision:
+          type: integer
+          format: int32
+    CsvPayload:
+      type: object
+      properties:
+        content:
+          type: string
+    ImportPreview:
+      type: object
+      properties:
+        valid:
+          type: integer
+          format: int32
+        invalid:
+          type: integer
+          format: int32
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/ImportRow"
+    ImportRow:
+      type: object
+      properties:
+        rowNumber:
+          type: integer
+          format: int32
+        id:
+          type: string
+        errors:
+          type: array
+          items:
+            type: string
+    AiProposalRequest:
+      required:
+      - text
+      type: object
+      properties:
+        text:
+          maxLength: 2000
+          minLength: 0
+          type: string
+    ScenarioProposal:
+      type: object
+      properties:
+        budgetCents:
+          type: integer
+          format: int64
+        objective:
+          type: string
+          enum:
+          - ENERGY_SAVING
+          - ECONOMIC_SAVING
+          - CO2_REDUCTION
+        candidateOptionIds:
+          type: array
+          items:
+            type: string
+        explanation:
+          type: string
+        source:
+          type: string
+          enum:
+          - RULE_BASED
+          - LLM
+          - LLM_FALLBACK_RULE_BASED
+        missingInformation:
+          type: array
+          items:
+            type: string
+        warnings:
+          type: array
+          items:
+            type: string
+        requiresHumanReview:
+          type: boolean
+    OptimizationRun:
+      type: object
+      properties:
+        runId:
+          type: string
+        scenarioId:
+          type: string
+        problemHash:
+          type: string
+        snapshotId:
+          type: string
+        objective:
+          type: string
+          enum:
+          - ENERGY_SAVING
+          - ECONOMIC_SAVING
+          - CO2_REDUCTION
+        budgetCents:
+          type: integer
+          format: int64
+        totalInvestmentCents:
+          type: integer
+          format: int64
+        remainingBudgetCents:
+          type: integer
+          format: int64
+        objectiveValue:
+          type: integer
+          format: int64
+        totalEnergySaving:
+          type: integer
+          format: int64
+        totalEconomicSavingCents:
+          type: integer
+          format: int64
+        totalCo2Reduction:
+          type: integer
+          format: int64
+        solverStatus:
+          type: string
+        optimalityProven:
+          type: boolean
+        canonicalTieBreakCompleted:
+          type: boolean
+        selectedOptionsJson:
+          type: string
+        excludedOptionsJson:
+          type: string
+        explanationsJson:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    InterventionType:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        category:
+          type: string
+        description:
+          type: string
+    AiStatusResponse:
+      type: object
+      properties:
+        llmConfigured:
+          type: boolean
+        activeProvider:
+          type: string
+        notes:
+          type: array
+          items:
+            type: string

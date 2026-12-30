@@ -65,4 +65,60 @@ class ScenarioControllerTest {
                 .andExpect(jsonPath("$.runId").value("run-1"))
                 .andExpect(jsonPath("$.solverStatus").value("OPTIMAL"));
     }
+
+    @Test
+    void optimizeWithoutCandidatesIsBadRequest() throws Exception {
+        mockMvc.perform(post("/api/scenarios/SCN/optimize")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("candidateOptionIds")));
+    }
+
+    @Test
+    void optimizeWithEmptyCandidatesIsBadRequest() throws Exception {
+        String body = """
+                {"budgetCents": 1000, "objective": "ENERGY_SAVING", "candidateOptionIds": []}
+                """;
+        mockMvc.perform(post("/api/scenarios/SCN/optimize")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void optimizeWithNegativeBudgetIsBadRequest() throws Exception {
+        String body = """
+                {"budgetCents": -1, "objective": "ENERGY_SAVING", "candidateOptionIds": ["OPT-001"]}
+                """;
+        mockMvc.perform(post("/api/scenarios/SCN/optimize")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("budgetCents")));
+    }
+
+    @Test
+    void optimizeWithMalformedPairIsBadRequest() throws Exception {
+        String body = """
+                {"budgetCents": 1000, "objective": "ENERGY_SAVING", "candidateOptionIds": ["OPT-001"],
+                 "incompatibilities": [["OPT-001"]]}
+                """;
+        mockMvc.perform(post("/api/scenarios/SCN/optimize")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("incompatibilities")));
+    }
+
+    @Test
+    void optimizeWithInvalidObjectiveIsBadRequest() throws Exception {
+        String body = """
+                {"budgetCents": 1000, "objective": "NON_ESISTE", "candidateOptionIds": ["OPT-001"]}
+                """;
+        mockMvc.perform(post("/api/scenarios/SCN/optimize")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isBadRequest());
+    }
 }
