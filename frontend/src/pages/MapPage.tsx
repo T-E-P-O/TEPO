@@ -36,6 +36,7 @@ import type { Building, InterventionOption } from '../types';
 import { ContextMenu, MenuButton, openOnContextMenu } from '../components/ui/ContextMenu';
 import type { ContextMenuState } from '../components/ui/ContextMenu';
 import { useContextActions } from '../hooks/useContextActions';
+import { useHoverIntent } from '../lib/hoverIntent';
 import '../styles/pages/map.css';
 
 function MapController({ selectedBuilding }: { selectedBuilding: Building | null }) {
@@ -83,6 +84,17 @@ export default function MapPage() {
   const [stateFilter, setStateFilter] = useState<BuildingState | 'all'>('all');
   const [legendOpen, setLegendOpen] = useState(false);
   const { buildingItems } = useContextActions();
+  const [hoverCard, setHoverCard] = useState<{ id: string; top: number; left: number } | null>(null);
+  const hoverPanelRef = useRef<HTMLDivElement>(null);
+  const hoverIntent = useHoverIntent({
+    activeId: hoverCard?.id ?? null,
+    panelRef: hoverPanelRef,
+    onActivate: (id, event) => {
+      const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+      setHoverCard({ id, top: Math.max(8, rect.top), left: Math.max(8, rect.left - 280) });
+    },
+    onClose: () => setHoverCard(null)
+  });
   const listRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
 
   const buildings = buildingsQuery.data ?? EMPTY_BUILDINGS;
@@ -468,7 +480,7 @@ export default function MapPage() {
                     : 'Prova con un nome, un indirizzo o una tipologia diversa.'}
                 </EmptyState>
               ) : (
-                <ul className="map-list" aria-label="Elenco degli edifici">
+                <ul className="map-list" aria-label="Elenco degli edifici" {...hoverIntent.containerProps}>
                   {filteredRows.map((row) => {
                     const isSelected = row.building.id === selectedId;
                     return (
@@ -483,6 +495,7 @@ export default function MapPage() {
                           type="button"
                           className={`map-list__item${isSelected ? ' is-selected' : ''}`}
                           aria-pressed={isSelected}
+                          {...hoverIntent.triggerProps(row.building.id)}
                           onClick={() => selectBuilding(row.building.id)}
                           ref={(node) => {
                             if (node) listRefs.current.set(row.building.id, node);
@@ -536,6 +549,35 @@ export default function MapPage() {
           </aside>
         </section>
       )}
+      {hoverCard && (() => {
+        const row = rows.find((r) => r.building.id === hoverCard.id);
+        if (!row) return null;
+        const items = buildingItems(
+          row.building,
+          (optionsByBuilding.get(row.building.id) ?? []).map((option) => option.id),
+          { detailLabel: 'Dettaglio edificio', mapLabel: 'Centra sulla mappa', onDetail: () => selectBuilding(row.building.id) }
+        );
+        return (
+          <div
+            ref={hoverPanelRef}
+            className="hover-card"
+            style={{ top: hoverCard.top, left: hoverCard.left }}
+            {...hoverIntent.panelProps}
+          >
+            <strong>{row.building.name}</strong>
+            <span className="map-list__meta">
+              {row.building.buildingType ?? 'Tipologia non indicata'} · {selectedCountLabel(row.optionCount)}
+            </span>
+            <div className="hover-card__actions">
+              {items.filter((item) => !item.disabled).map((item) => (
+                <button key={item.id} type="button" className="btn btn--ghost btn--sm" onClick={() => { item.onSelect(); setHoverCard(null); }}>
+                  {item.icon && <Icon name={item.icon} size={14} />} {item.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        );
+      })()}
       <ContextMenu state={menu} onClose={() => setMenu(null)} />
     </div>
   );
