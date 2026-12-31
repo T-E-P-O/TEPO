@@ -1,4 +1,5 @@
 import type { Sorting } from '../../hooks/useAsyncData';
+import { Icon } from './Icon';
 
 type SortableThProps<T> = {
   label: string;
@@ -31,9 +32,11 @@ export function SortableTh<T>({
         style={align === 'right' ? { justifyContent: 'flex-end', width: '100%' } : undefined}
       >
         {label}
-        <span className="table__sort-icon" aria-hidden="true">
-          {state === 'ascending' ? '▲' : state === 'descending' ? '▼' : '↕'}
-        </span>
+        <Icon
+          name={state === 'ascending' ? 'chevron-up' : state === 'descending' ? 'chevron-down' : 'sort'}
+          size={12}
+          className="table__sort-icon"
+        />
       </button>
     </th>
   );
