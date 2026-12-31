@@ -49,6 +49,7 @@ import {
 } from '../lib/labels';
 import { fetchBuildings, fetchInterventions } from '../services/api';
 import { saveAsScenario } from '../services/scenarioStore';
+import { PortfolioPlanner } from '../components/result/PortfolioPlanner';
 import '../styles/pages/result.css';
 
 // Pagina
@@ -422,6 +423,16 @@ export default function ResultPage() {
           </Panel>
         </div>
       </section>
+
+      <PortfolioPlanner
+        runId={result.runId}
+        options={result.selectedOptionsId
+          .map((id) => optionMap.get(id))
+          .filter((option): option is NonNullable<typeof option> => Boolean(option))}
+        buildings={buildings}
+        prerequisites={payload.prerequisites ?? []}
+        annualBudgetCents={Math.round(budgetCents / 5)}
+      />
 
       <Panel
         title="Perché questa soluzione?"
