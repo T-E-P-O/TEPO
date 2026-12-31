@@ -8,6 +8,11 @@ COPY frontend/package*.json ./
 RUN npm ci
 
 COPY frontend/ ./
+# Chiave Google Maps opzionale (livello mappa): variabile Vite, entra nel
+# bundle al build. Su Render impostarla come variabile d'ambiente del
+# servizio: viene passata come build arg. Mai committare il valore.
+ARG VITE_GOOGLE_MAPS_API_KEY=""
+ENV VITE_GOOGLE_MAPS_API_KEY=$VITE_GOOGLE_MAPS_API_KEY
 RUN npm run build
 
 # ==========================================
