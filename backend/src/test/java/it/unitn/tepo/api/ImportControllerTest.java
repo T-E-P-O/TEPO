@@ -1,6 +1,7 @@
 package it.unitn.tepo.api;
 
 import it.unitn.tepo.application.BuildingRepository;
+import it.unitn.tepo.application.CatalogRevisionService;
 import it.unitn.tepo.application.InterventionOptionRepository;
 import it.unitn.tepo.domain.Building;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,7 +28,7 @@ class ImportControllerTest {
     void setUp() {
         buildingRepo = mock(BuildingRepository.class);
         optionRepo = mock(InterventionOptionRepository.class);
-        controller = new ImportController(buildingRepo, optionRepo);
+        controller = new ImportController(buildingRepo, optionRepo, mock(CatalogRevisionService.class));
         when(buildingRepo.existsById(anyString())).thenReturn(false);
     }
 

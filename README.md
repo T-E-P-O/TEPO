@@ -53,7 +53,7 @@ L'architettura di TEPO è stata selezionata per soddisfare i rigorosi requisiti 
 | **Backend** | Java 21, Spring Boot 3.3.4 | Robustezza enterprise, gestione avanzata dei thread e runtime nativo per il solver. |
 | **Ottimizzatore** | Google OR-Tools CP-SAT 9.11 | Risoluzione esatta del modello binario con vincoli lineari e logici; tie-break canonico in quattro passi (obiettivo, costo minimo, numero minimo di interventi, selezione lessicografica). |
 | **Database** | PostgreSQL 16 | Vincoli di integrità referenziale (`FOREIGN KEY`, incompatibilità, prerequisiti) e transazionalità ACID. |
-| **Migrazioni** | Flyway | Evoluzione deterministica e versionata dello schema relazionale (`V1__init.sql`, `V2__optimization_runs.sql`). |
+| **Migrazioni** | Flyway | Evoluzione deterministica e versionata dello schema relazionale (`V1__init.sql`, `V2__optimization_runs.sql`, `V3__snapshot_run_immutabile.sql`). |
 | **Frontend** | React 18, TypeScript, Vite | UI reattiva, tipizzazione statica completa a tempo di compilazione senza errori di runtime. |
 | **Design System** | Strumento Civico (CSS puro) | Doppio registro visivo (*Relazione* carta / *Sala operativa* grafite), progettato seguendo le linee guida WCAG 2.1 AA (contrasti e focus verificati manualmente; audit automatico non eseguito). |
 | **Mappe** | Leaflet + OpenStreetMap (CartoDB opzionale) | Rendering cartografico georeferenziato ad alte prestazioni e supporto temi chiaro/scuro. |
