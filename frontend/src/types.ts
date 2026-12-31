@@ -99,6 +99,8 @@ export type OptimizePayload = {
   prerequisites: string[][];
   maxNumber: number | null;
   maxNumberOptionIds: string[];
+  includeOptionIds: string[];
+  excludeOptionIds: string[];
 };
 
 export type OptimizationRun = {

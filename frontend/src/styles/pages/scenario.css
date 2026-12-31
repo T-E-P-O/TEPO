@@ -135,6 +135,11 @@
   background: var(--warn-bg);
 }
 
+.scenario-ledger .scenario-constraint-select {
+  width: auto;
+  min-width: 9.5rem;
+}
+
 .scenario-th-unit {
   display: block;
   font-family: var(--font-num);
