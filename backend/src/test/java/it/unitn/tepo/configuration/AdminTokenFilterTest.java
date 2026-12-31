@@ -59,6 +59,36 @@ class AdminTokenFilterTest {
     }
 
     @Test
+    void catalogCreationIsProtected() throws Exception {
+        AdminTokenFilter filter = new AdminTokenFilter("segreto");
+        for (String path : new String[]{"/api/buildings", "/api/interventions"}) {
+            MockHttpServletRequest request = new MockHttpServletRequest("POST", path);
+            MockHttpServletResponse response = new MockHttpServletResponse();
+            MockFilterChain chain = new MockFilterChain();
+            filter.doFilter(request, response, chain);
+            assertEquals(401, response.getStatus(), path);
+            assertNull(chain.getRequest(), path);
+        }
+    }
+
+    @Test
+    void catalogWritesWithoutConfiguredTokenAreDisabled() throws Exception {
+        AdminTokenFilter filter = new AdminTokenFilter("");
+        for (String[] call : new String[][]{
+                {"POST", "/api/buildings"},
+                {"POST", "/api/interventions"},
+                {"PUT", "/api/buildings/BLD-001"},
+                {"DELETE", "/api/buildings/BLD-001"}}) {
+            MockHttpServletRequest request = new MockHttpServletRequest(call[0], call[1]);
+            MockHttpServletResponse response = new MockHttpServletResponse();
+            MockFilterChain chain = new MockFilterChain();
+            filter.doFilter(request, response, chain);
+            assertEquals(403, response.getStatus(), call[0] + " " + call[1]);
+            assertNull(chain.getRequest(), call[0] + " " + call[1]);
+        }
+    }
+
+    @Test
     void destructiveMethodsAreProtected() throws Exception {
         AdminTokenFilter filter = new AdminTokenFilter("segreto");
         MockHttpServletRequest request = new MockHttpServletRequest("DELETE", "/api/buildings/BLD-001");
