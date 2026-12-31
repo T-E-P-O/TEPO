@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CircleMarker, MapContainer, Popup, TileLayer, useMap } from 'react-leaflet';
 import { useSearchParams } from 'react-router-dom';
 import 'leaflet/dist/leaflet.css';
@@ -19,8 +19,10 @@ import {
 } from '../components/ui/primitives';
 import { Icon } from '../components/ui/Icon';
 import { BuildingDetails } from '../components/map/BuildingDetails';
+import { GoogleBaseLayer } from '../components/map/GoogleBaseLayer';
 import {
   DEFAULT_CENTER,
+  GOOGLE_MAPS_KEY,
   STATE_LEGEND,
   STATE_META,
   STATE_ORDER,
@@ -29,7 +31,7 @@ import {
   TILES,
   markerRadius
 } from '../lib/mapConfig';
-import type { BuildingRow, BuildingState } from '../lib/mapConfig';
+import type { BuildingRow, BuildingState, MapBaseLayer } from '../lib/mapConfig';
 import { formatNumber } from '../lib/format';
 import { selectedCountLabel } from '../lib/labels';
 import type { Building, InterventionOption } from '../types';
@@ -102,6 +104,25 @@ export default function MapPage() {
   const [selectedId, setSelectedId] = useState<string | null>(searchParams.get('building'));
   const [menu, setMenu] = useState<ContextMenuState | null>(null);
   const [stateFilter, setStateFilter] = useState<BuildingState | 'all'>('all');
+  const [baseLayer, setBaseLayer] = useState<MapBaseLayer>(() =>
+    GOOGLE_MAPS_KEY && window.localStorage.getItem('tepo:map-layer') === 'google'
+      ? 'google'
+      : 'osm'
+  );
+  const [googleFailed, setGoogleFailed] = useState(false);
+  const chooseBaseLayer = (layer: MapBaseLayer) => {
+    setBaseLayer(layer);
+    if (layer === 'google') setGoogleFailed(false);
+    try {
+      window.localStorage.setItem('tepo:map-layer', layer);
+    } catch {
+      // localStorage può essere negato: la scelta vale per la sessione.
+    }
+  };
+  const onGoogleError = useCallback(() => {
+    setGoogleFailed(true);
+    setBaseLayer('osm');
+  }, []);
   const { buildingItems } = useContextActions();
   const [hoverCard, setHoverCard] = useState<{ id: string; top: number; left: number } | null>(null);
   const hoverPanelRef = useRef<HTMLDivElement>(null);
@@ -294,7 +315,7 @@ export default function MapPage() {
           <div className="stack">
             <Panel
               title="Planimetria"
-              subtitle={`${tiles.label} · edifici sul territorio di Trento`}
+              subtitle={`${baseLayer === 'google' ? 'Google Maps' : tiles.label} · edifici sul territorio di Trento`}
               flush
             >
               {!buildingsQuery.loading && rows.length > 0 && (
@@ -323,6 +344,43 @@ export default function MapPage() {
                   ))}
                 </div>
               )}
+              {!buildingsQuery.loading && rows.length > 0 && (
+                <div className="map-layer-row" role="group" aria-label="Livello base della mappa">
+                  <span className="map-toolbar__label map-toolbar__label--layer">
+                    <Icon name="layers" size={13} /> Livello
+                  </span>
+                  <button
+                    type="button"
+                    className="map-toolbar__btn"
+                    aria-pressed={baseLayer === 'osm'}
+                    onClick={() => chooseBaseLayer('osm')}
+                  >
+                    OpenStreetMap
+                  </button>
+                  <button
+                    type="button"
+                    className="map-toolbar__btn"
+                    aria-pressed={baseLayer === 'google'}
+                    disabled={!GOOGLE_MAPS_KEY}
+                    title={
+                      GOOGLE_MAPS_KEY
+                        ? 'Livello base Google Maps'
+                        : 'Google Maps non configurato: manca la chiave VITE_GOOGLE_MAPS_API_KEY'
+                    }
+                    onClick={() => chooseBaseLayer('google')}
+                  >
+                    Google Maps
+                  </button>
+                </div>
+              )}
+              {googleFailed && (
+                <div className="map-layer-notice">
+                  <Notice tone="warn" title="Google Maps non disponibile">
+                    Caricamento fallito o chiave rifiutata: è mostrato il livello
+                    OpenStreetMap.
+                  </Notice>
+                </div>
+              )}
               <div className="map-canvas" role="region" aria-label="Mappa degli edifici">
                 {buildingsQuery.loading ? (
                   <LoadingBlock rows={3} label="Caricamento edifici sulla mappa" />
@@ -340,13 +398,21 @@ export default function MapPage() {
                     className="map-canvas__leaflet"
                     style={{ height: "100%", width: "100%", minHeight: "520px" }}
                   >
-                    <TileLayer
-                      key={`tile-${theme}`}
-                      url={tiles.url}
-                      attribution={tiles.attribution}
-                      className={tiles.className}
-                      maxZoom={19}
-                    />
+                    {baseLayer === 'google' && GOOGLE_MAPS_KEY ? (
+                      <GoogleBaseLayer
+                        apiKey={GOOGLE_MAPS_KEY}
+                        theme={theme}
+                        onError={onGoogleError}
+                      />
+                    ) : (
+                      <TileLayer
+                        key={`tile-${theme}`}
+                        url={tiles.url}
+                        attribution={tiles.attribution}
+                        className={tiles.className}
+                        maxZoom={19}
+                      />
+                    )}
                     <MapController selectedBuilding={selectedRow?.building ?? null} />
                     {rows
                       .filter((row) => stateFilter === 'all' || row.state === stateFilter)

@@ -1,0 +1,36 @@
+import { describe, it, expect, vi, afterEach } from 'vitest';
+
+// Caricamento Maps JavaScript API mockato: nessuno script reale, nessuna chiave vera.
+describe('loadGoogleMaps', () => {
+  afterEach(() => {
+    vi.resetModules();
+    delete (window as { google?: unknown }).google;
+    delete (window as { gm_authFailure?: unknown }).gm_authFailure;
+    document.head.querySelectorAll('script').forEach((node) => node.remove());
+  });
+
+  it('risolve quando lo script Google si carica', async () => {
+    const { loadGoogleMaps } = await import('../components/map/GoogleBaseLayer');
+    const promise = loadGoogleMaps('chiave-di-test');
+    const script = document.head.querySelector('script');
+    expect(script?.src).toContain('maps.googleapis.com/maps/api/js?key=chiave-di-test');
+    (window as { google?: unknown }).google = { maps: { Map: vi.fn(), event: {} } };
+    script?.dispatchEvent(new Event('load'));
+    await expect(promise).resolves.toBeDefined();
+  });
+
+  it('rigetta se lo script fallisce: chi chiama ricade su OpenStreetMap', async () => {
+    const { loadGoogleMaps } = await import('../components/map/GoogleBaseLayer');
+    const promise = loadGoogleMaps('chiave-di-test');
+    const script = document.head.querySelector('script');
+    script?.dispatchEvent(new Event('error'));
+    await expect(promise).rejects.toThrow(/fallito/i);
+  });
+
+  it('rigetta se la chiave viene rifiutata (gm_authFailure)', async () => {
+    const { loadGoogleMaps } = await import('../components/map/GoogleBaseLayer');
+    const promise = loadGoogleMaps('chiave-rifiutata');
+    window.gm_authFailure?.();
+    await expect(promise).rejects.toThrow(/rifiutata/i);
+  });
+});
