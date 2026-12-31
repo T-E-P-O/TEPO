@@ -3,6 +3,7 @@ package it.unitn.tepo.application;
 import it.unitn.tepo.domain.InterventionOption;
 import it.unitn.tepo.domain.Objective;
 import it.unitn.tepo.optimization.OrToolsSolver;
+import it.unitn.tepo.optimization.ScenarioConstraint;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -68,7 +69,7 @@ class SensitivityServiceTest {
     void resultHasRequestedNumberOfPoints() {
         stubAll();
         SensitivityService.Result r = service.analyze(
-                "SCN-TEST", 2000, Objective.ENERGY_SAVING, allIds(),
+                "SCN-TEST", 2000, Objective.ENERGY_SAVING, allIds(), List.of(),
                 5, 0.5, 1.5);
 
         assertEquals(5, r.points());
@@ -83,7 +84,7 @@ class SensitivityServiceTest {
     void gridIsMonotonicallyIncreasingInBudget() {
         stubAll();
         SensitivityService.Result r = service.analyze(
-                "SCN-TEST", 2000, Objective.ENERGY_SAVING, allIds(),
+                "SCN-TEST", 2000, Objective.ENERGY_SAVING, allIds(), List.of(),
                 7, 0.5, 2.0);
 
         long prev = -1;
@@ -100,7 +101,7 @@ class SensitivityServiceTest {
     void alwaysNeverSwingAreDisjointAndCoverAll() {
         stubAll();
         SensitivityService.Result r = service.analyze(
-                "SCN-TEST", 2000, Objective.ENERGY_SAVING, allIds(),
+                "SCN-TEST", 2000, Objective.ENERGY_SAVING, allIds(), List.of(),
                 5, 0.25, 2.0);
 
         assertTrue(Collections.disjoint(r.alwaysSelected(), r.neverSelected()),
@@ -124,7 +125,7 @@ class SensitivityServiceTest {
     void allOptionsAreAlwaysSelectedWhenBudgetAlwaysExceedsTotalCost() {
         stubAll();
         SensitivityService.Result r = service.analyze(
-                "SCN-TEST", 5000, Objective.ENERGY_SAVING, allIds(),
+                "SCN-TEST", 5000, Objective.ENERGY_SAVING, allIds(), List.of(),
                 3, 0.9, 1.1);
 
         assertEquals(allIds().size(), r.alwaysSelected().size(),
@@ -139,7 +140,7 @@ class SensitivityServiceTest {
     void allOptionsAreNeverSelectedWhenBudgetNeverReachesMinimumCost() {
         stubAll();
         SensitivityService.Result r = service.analyze(
-                "SCN-TEST", 500, Objective.ENERGY_SAVING, allIds(),
+                "SCN-TEST", 500, Objective.ENERGY_SAVING, allIds(), List.of(),
                 3, 0.9, 1.1);
 
         assertTrue(r.alwaysSelected().isEmpty(),
@@ -156,9 +157,9 @@ class SensitivityServiceTest {
     void resultIsDeterministicAcrossCalls() {
         stubAll();
         SensitivityService.Result r1 = service.analyze(
-                "SCN-TEST", 2000, Objective.ENERGY_SAVING, allIds(), 5, 0.5, 1.5);
+                "SCN-TEST", 2000, Objective.ENERGY_SAVING, allIds(), List.of(), 5, 0.5, 1.5);
         SensitivityService.Result r2 = service.analyze(
-                "SCN-TEST", 2000, Objective.ENERGY_SAVING, allIds(), 5, 0.5, 1.5);
+                "SCN-TEST", 2000, Objective.ENERGY_SAVING, allIds(), List.of(), 5, 0.5, 1.5);
 
         assertEquals(r1.grid().size(), r2.grid().size());
         for (int i = 0; i < r1.grid().size(); i++) {
@@ -171,50 +172,92 @@ class SensitivityServiceTest {
         assertEquals(r1.swing(), r2.swing());
     }
 
+    // Vincoli dello scenario (#31)
+
+    @Test
+    void incompatibilityIsRespectedAcrossSweep() {
+        stubAll();
+        SensitivityService.Result r = service.analyze(
+                "SCN-TEST", 4000, Objective.ENERGY_SAVING, allIds(),
+                List.of(new ScenarioConstraint.IncompatibilityConstraint("OPT-001", "OPT-002")),
+                3, 0.9, 1.1);
+        for (SensitivityService.Point p : r.grid()) {
+            assertFalse(p.selectedOptionsId().contains("OPT-001")
+                            && p.selectedOptionsId().contains("OPT-002"),
+                    "incompatibilità violata a budget " + p.budgetCents() + ": " + p.selectedOptionsId());
+        }
+    }
+
+    @Test
+    void prerequisiteAndMaxNumberAreRespectedAcrossSweep() {
+        stubAll();
+        SensitivityService.Result r = service.analyze(
+                "SCN-TEST", 4000, Objective.ENERGY_SAVING, allIds(),
+                List.of(new ScenarioConstraint.PrerequisiteConstraint("OPT-001", "OPT-004"),
+                        new ScenarioConstraint.MaxNumberConstraint(2, List.copyOf(allIds()))),
+                3, 0.9, 1.1);
+        for (SensitivityService.Point p : r.grid()) {
+            assertTrue(p.selectedOptionsId().size() <= 2,
+                    "numero massimo violato a budget " + p.budgetCents() + ": " + p.selectedOptionsId());
+            if (p.selectedOptionsId().contains("OPT-001")) {
+                assertTrue(p.selectedOptionsId().contains("OPT-004"),
+                        "prerequisito violato a budget " + p.budgetCents() + ": " + p.selectedOptionsId());
+            }
+        }
+    }
+
+    @Test
+    void budgetConstraintAmongScenarioConstraintsIsRejected() {
+        stubAll();
+        assertThrows(IllegalArgumentException.class, () -> service.analyze(
+                "SCN-TEST", 4000, Objective.ENERGY_SAVING, allIds(),
+                List.of(new ScenarioConstraint.BudgetConstraint(4000)), 3, 0.9, 1.1));
+    }
+
     // Validazione dei parametri
 
     @Test
     void pointsBelowMinimumAreRejected() {
         stubAll();
         assertThrows(IllegalArgumentException.class, () -> service.analyze(
-                "SCN-TEST", 2000, Objective.ENERGY_SAVING, allIds(), 2, 0.5, 1.5));
+                "SCN-TEST", 2000, Objective.ENERGY_SAVING, allIds(), List.of(), 2, 0.5, 1.5));
     }
 
     @Test
     void pointsAboveMaximumAreRejected() {
         stubAll();
         assertThrows(IllegalArgumentException.class, () -> service.analyze(
-                "SCN-TEST", 2000, Objective.ENERGY_SAVING, allIds(), 100, 0.5, 1.5));
+                "SCN-TEST", 2000, Objective.ENERGY_SAVING, allIds(), List.of(), 100, 0.5, 1.5));
     }
 
     @Test
     void invertedFactorsAreRejected() {
         stubAll();
         assertThrows(IllegalArgumentException.class, () -> service.analyze(
-                "SCN-TEST", 2000, Objective.ENERGY_SAVING, allIds(), 5, 1.5, 0.5));
+                "SCN-TEST", 2000, Objective.ENERGY_SAVING, allIds(), List.of(), 5, 1.5, 0.5));
     }
 
     @Test
     void zeroOrNegativeFactorsAreRejected() {
         stubAll();
         assertThrows(IllegalArgumentException.class, () -> service.analyze(
-                "SCN-TEST", 2000, Objective.ENERGY_SAVING, allIds(), 5, 0.0, 1.5));
+                "SCN-TEST", 2000, Objective.ENERGY_SAVING, allIds(), List.of(), 5, 0.0, 1.5));
         assertThrows(IllegalArgumentException.class, () -> service.analyze(
-                "SCN-TEST", 2000, Objective.ENERGY_SAVING, allIds(), 5, -0.5, 1.5));
+                "SCN-TEST", 2000, Objective.ENERGY_SAVING, allIds(), List.of(), 5, -0.5, 1.5));
     }
 
     @Test
     void negativeBaseBudgetIsRejected() {
         stubAll();
         assertThrows(IllegalArgumentException.class, () -> service.analyze(
-                "SCN-TEST", -1, Objective.ENERGY_SAVING, allIds(), 5, 0.5, 1.5));
+                "SCN-TEST", -1, Objective.ENERGY_SAVING, allIds(), List.of(), 5, 0.5, 1.5));
     }
 
     @Test
     void emptyCandidatesAreRejected() {
         stubAll();
         assertThrows(IllegalArgumentException.class, () -> service.analyze(
-                "SCN-TEST", 2000, Objective.ENERGY_SAVING, Set.of(), 5, 0.5, 1.5));
+                "SCN-TEST", 2000, Objective.ENERGY_SAVING, Set.of(), List.of(), 5, 0.5, 1.5));
     }
 
     @Test
@@ -222,7 +265,7 @@ class SensitivityServiceTest {
         stubAll();
         Set<String> withGhost = Set.of("OPT-001", "OPT-999");
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> service.analyze(
-                "SCN-TEST", 2000, Objective.ENERGY_SAVING, withGhost, 5, 0.5, 1.5));
+                "SCN-TEST", 2000, Objective.ENERGY_SAVING, withGhost, List.of(), 5, 0.5, 1.5));
         assertTrue(ex.getMessage().contains("OPT-999"));
     }
 }
