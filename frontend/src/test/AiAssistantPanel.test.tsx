@@ -132,7 +132,7 @@ describe('AiAssistantPanel', () => {
     });
 
     // badge sorgente LLM
-    expect(screen.getByText(/^LLM$/)).toBeInTheDocument();
+    expect(screen.getByText(/^Provider AI$/)).toBeInTheDocument();
 
     // Il parent deve ricevere OPT-002 e OPT-003 come esclusi proposti
     expect(onExcludedIdsChange).toHaveBeenCalledWith(['OPT-002', 'OPT-003']);
@@ -242,7 +242,7 @@ describe('AiAssistantPanel', () => {
     });
   });
 
-  it('mostra il badge "LLM (fallback locale)" quando source è fallback', async () => {
+  it('mostra il badge regole locali quando il provider non è utilizzabile', async () => {
     stubFetch((url) => {
       if (url.includes('/api/ai/status')) {
         return okJson({ llmConfigured: true, activeProvider: 'llm', notes: [] });
@@ -269,10 +269,92 @@ describe('AiAssistantPanel', () => {
     await userEvent.click(screen.getByRole('button', { name: /Chiedi all.assistente/i }));
 
     await waitFor(() => {
-      expect(screen.getByText(/LLM \(fallback locale\)/i)).toBeInTheDocument();
+      expect(screen.getByText(/Regole locali \(provider non utilizzabile\)/i)).toBeInTheDocument();
     });
 
     // Nessun escluso proposto (tutti i candidati restano)
     expect(onExcludedIdsChange).toHaveBeenCalledWith([]);
+  });
+
+  it('proposta con mancanti: applica solo dopo averli completati', async () => {
+    stubFetch((url) => {
+      if (url.includes('/api/ai/status')) {
+        return okJson({ llmConfigured: false, activeProvider: 'rule-based', notes: [] });
+      }
+      if (url.includes('/api/ai/propose')) {
+        return okJson({
+          budgetCents: null,
+          objective: null,
+          candidateOptionIds: ['OPT-001'],
+          explanation: 'Ho letto solo una parte.',
+          source: 'RULE_BASED',
+          missingInformation: [
+            'Budget: quanto vuoi spendere al massimo?',
+            'Obiettivo: risparmio energetico, risparmio economico o riduzione della CO2?'
+          ],
+          warnings: [],
+          requiresHumanReview: true
+        });
+      }
+      if (url.includes('/api/runs')) return okJson([]);
+      return notOk('unexpected');
+    });
+
+    renderPanel();
+    await userEvent.click(await screen.findByRole('button', { name: /^Apri$/i }));
+    await userEvent.type(await screen.findByPlaceholderText(/Descrivi lo scenario/i), 'efficienta');
+    await userEvent.click(screen.getByRole('button', { name: /Chiedi all.assistente/i }));
+
+    const applyBtn = await screen.findByRole('button', { name: /Applica allo scenario/i });
+    expect(applyBtn).toBeDisabled();
+    expect(screen.getAllByText('Da indicare')).toHaveLength(2);
+
+    await userEvent.type(screen.getByLabelText(/Budget massimo/), '250000');
+    await userEvent.selectOptions(screen.getByLabelText(/^Obiettivo$/), 'ENERGY_SAVING');
+    expect(applyBtn).toBeEnabled();
+    await userEvent.click(applyBtn);
+    expect(onApply).toHaveBeenCalledWith(
+      expect.objectContaining({ budgetCents: 25_000_000, objective: 'ENERGY_SAVING' })
+    );
+  });
+
+  it('spiega un risultato salvato con domanda rapida', async () => {
+    stubFetch((url) => {
+      if (url.includes('/api/ai/status')) {
+        return okJson({ llmConfigured: false, activeProvider: 'rule-based', notes: [] });
+      }
+      if (url.includes('/api/ai/explain')) {
+        return okJson({
+          answer: 'Investimento di 90.000 euro su budget di 100.000 euro.',
+          source: 'RULE_BASED',
+          runId: 'run-1',
+          snapshotId: 'demo@3',
+          citedOptionIds: ['OPT-001'],
+          warnings: [],
+          dataNotice: 'Dati sintetici da demo: le stime non sono garantite.'
+        });
+      }
+      if (url.includes('/api/runs')) {
+        return okJson([
+          {
+            runId: 'run-1',
+            budgetCents: 10_000_000,
+            objective: 'ENERGY_SAVING',
+            createdAt: '2026-12-31T09:00:00Z'
+          }
+        ]);
+      }
+      return notOk('unexpected');
+    });
+
+    renderPanel();
+    await userEvent.click(await screen.findByRole('button', { name: /^Apri$/i }));
+    await userEvent.click(
+      await screen.findByRole('button', { name: /Spiegami questo portafoglio/ })
+    );
+    await waitFor(() => {
+      expect(screen.getByText(/Investimento di 90.000/)).toBeInTheDocument();
+      expect(screen.getByText(/Dati sintetici da demo/)).toBeInTheDocument();
+    });
   });
 });
