@@ -1,21 +1,164 @@
+# TEPO - specifica OpenAPI 3 del contratto API (spec-first, versionata nel repository).
+# Copre i 20 endpoint degli 8 controller API. Esempi tratti dal dataset demo sintetico.
+# Allineamento col runtime verificato in CI da OpenApiContractTest (drift = test rosso);
+# la specifica generata da springdoc e esportata in CI come artefatto "oas3" per confronto.
 openapi: 3.0.1
 info:
   title: TEPO — Trento Energy Portfolio Optimizer
-  description: API REST per il Decision Support System di selezione di portafogli
-    energetici. Dataset demo sintetico. L'AI propone. L'utente confronta. Il Comune
-    decide.
+  description: API REST per il Decision Support System di selezione di portafogli energetici. Dataset demo sintetico.
+    L'AI propone. L'utente confronta. Il Comune decide. Le scritture del catalogo richiedono l'intestazione X-Admin-Token;
+    gli errori sono ProblemDetail RFC 7807 (application/problem+json).
   license:
     name: Progetto accademico — Università di Trento
   version: 0.1.0
 servers:
-- url: http://localhost
-  description: Generated server url
+- url: https://tepo.onrender.com
+  description: Demo pubblica (dati sintetici)
+- url: http://localhost:8080
+  description: Sviluppo locale
+tags:
+- name: Edifici
+- name: Interventi
+- name: Mappa
+- name: Scenari
+- name: Sensibilità
+- name: Assistente AI
+- name: Importazione
+- name: Audit
 paths:
+  /api/ai/propose:
+    post:
+      tags:
+      - Assistente AI
+      summary: Propone uno scenario da testo libero (revisione umana)
+      operationId: proposeScenario
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiProposalRequest'
+            example:
+              text: Budget 200000 euro, massimizza il risparmio energetico sulle scuole
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScenarioProposal'
+        '400':
+          description: Richiesta non valida
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: Errore interno
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/ai/status:
+    get:
+      tags:
+      - Assistente AI
+      summary: Stato dell'integrazione AI
+      operationId: aiStatus
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiStatusResponse'
+        '500':
+          description: Errore interno
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/buildings:
+    get:
+      tags:
+      - Edifici
+      summary: Elenca gli edifici del catalogo
+      operationId: listBuildings
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Building'
+        '500':
+          description: Errore interno
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+    post:
+      tags:
+      - Edifici
+      summary: Crea un edificio (token amministratore)
+      operationId: createBuilding
+      security:
+      - adminToken: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Building'
+            example:
+              id: BLD-001
+              name: Scuola demo 1
+              address: Via Verdi 10, Trento
+              municipality: Trento
+              latitude: 46.0704
+              longitude: 11.1212
+              buildingType: Scuola
+              surfaceM2: 2400
+              provenance: SYNTHETIC
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Building'
+        '400':
+          description: Richiesta non valida
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: Token amministratore mancante o errato
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: 'Scrittura disabilitata: token amministratore non configurato sul server'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: Errore interno
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
   /api/buildings/{id}:
     get:
       tags:
-      - building-controller
-      operationId: get_2
+      - Edifici
+      summary: Dettaglio di un edificio
+      operationId: getBuilding
       parameters:
       - name: id
         in: path
@@ -23,16 +166,27 @@ paths:
         schema:
           type: string
       responses:
-        "200":
+        '200':
           description: OK
           content:
-            '*/*':
+            application/json:
               schema:
-                $ref: "#/components/schemas/Building"
+                $ref: '#/components/schemas/Building'
+        '404':
+          description: Edificio non trovato
+        '500':
+          description: Errore interno
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
     put:
       tags:
-      - building-controller
-      operationId: update
+      - Edifici
+      summary: Aggiorna un edificio (token amministratore)
+      operationId: updateBuilding
+      security:
+      - adminToken: []
       parameters:
       - name: id
         in: path
@@ -43,19 +197,48 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/Building"
+              $ref: '#/components/schemas/Building'
         required: true
       responses:
-        "200":
+        '200':
           description: OK
           content:
-            '*/*':
+            application/json:
               schema:
-                $ref: "#/components/schemas/Building"
+                $ref: '#/components/schemas/Building'
+        '400':
+          description: Richiesta non valida
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: Token amministratore mancante o errato
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: 'Scrittura disabilitata: token amministratore non configurato sul server'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: Edificio non trovato
+        '500':
+          description: Errore interno
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
     delete:
       tags:
-      - building-controller
-      operationId: delete
+      - Edifici
+      summary: Elimina un edificio (token amministratore)
+      operationId: deleteBuilding
+      security:
+      - adminToken: []
       parameters:
       - name: id
         in: path
@@ -63,61 +246,161 @@ paths:
         schema:
           type: string
       responses:
-        "200":
-          description: OK
-  /api/sensitivity/{scenarioId}/budget:
+        '204':
+          description: Edificio eliminato
+        '401':
+          description: Token amministratore mancante o errato
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: 'Scrittura disabilitata: token amministratore non configurato sul server'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: Edificio non trovato
+        '500':
+          description: Errore interno
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/imports/buildings/commit:
     post:
       tags:
-      - sensitivity-controller
-      operationId: budget
-      parameters:
-      - name: scenarioId
-        in: path
-        required: true
-        schema:
-          type: string
+      - Importazione
+      summary: Importa un CSV di edifici (token amministratore)
+      operationId: commitBuildingImport
+      security:
+      - adminToken: []
       requestBody:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/Request"
+              $ref: '#/components/schemas/CsvPayload'
+            example: &id001
+              content: 'id,name,address,municipality,latitude,longitude,buildingType,surfaceM2
+
+                BLD-099,Scuola demo 99,Via Esempio 1,Trento,46.0704,11.1212,Scuola,2400
+
+                '
         required: true
       responses:
-        "200":
+        '200':
           description: OK
           content:
-            '*/*':
+            application/json:
               schema:
-                $ref: "#/components/schemas/Result"
-  /api/scenarios/{id}/optimize:
+                type: object
+                additionalProperties:
+                  type: object
+        '400':
+          description: 'CSV non valido o header mancanti: nessuna riga importata'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  inserted:
+                    type: integer
+                  skipped:
+                    type: integer
+        '401':
+          description: Token amministratore mancante o errato
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: 'Scrittura disabilitata: token amministratore non configurato sul server'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: Errore interno
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/imports/buildings/validate:
     post:
       tags:
-      - scenario-controller
-      operationId: optimize
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
+      - Importazione
+      summary: Valida un CSV di edifici senza scrivere (token amministratore)
+      operationId: validateBuildingImport
+      security:
+      - adminToken: []
       requestBody:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/OptimizeRequest"
+              $ref: '#/components/schemas/CsvPayload'
+            example: *id001
         required: true
       responses:
-        "200":
+        '200':
           description: OK
           content:
-            '*/*':
+            application/json:
               schema:
-                $ref: "#/components/schemas/OptimizationResult"
+                $ref: '#/components/schemas/ImportPreview'
+        '400':
+          description: 'CSV non valido o header mancanti: anteprima con errori per riga'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportPreview'
+        '401':
+          description: Token amministratore mancante o errato
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: 'Scrittura disabilitata: token amministratore non configurato sul server'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: Errore interno
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/intervention-types:
+    get:
+      tags:
+      - Interventi
+      summary: Elenca i tipi di intervento
+      operationId: listInterventionTypes
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InterventionType'
+        '500':
+          description: Errore interno
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
   /api/interventions:
     get:
       tags:
-      - intervention-controller
-      operationId: list_1
+      - Interventi
+      summary: Elenca gli interventi, filtrabili per edificio
+      operationId: listInterventions
       parameters:
       - name: buildingId
         in: query
@@ -125,151 +408,70 @@ paths:
         schema:
           type: string
       responses:
-        "200":
+        '200':
           description: OK
           content:
-            '*/*':
+            application/json:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/InterventionOption"
+                  $ref: '#/components/schemas/InterventionOption'
+        '500':
+          description: Errore interno
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
     post:
       tags:
-      - intervention-controller
-      operationId: create
+      - Interventi
+      summary: Crea un intervento (token amministratore)
+      operationId: createIntervention
+      security:
+      - adminToken: []
       requestBody:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/InterventionOption"
+              $ref: '#/components/schemas/InterventionOption'
         required: true
       responses:
-        "200":
+        '200':
           description: OK
           content:
-            '*/*':
+            application/json:
               schema:
-                $ref: "#/components/schemas/InterventionOption"
-  /api/imports/buildings/validate:
-    post:
-      tags:
-      - import-controller
-      operationId: validateBuildings
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/CsvPayload"
-        required: true
-      responses:
-        "200":
-          description: OK
+                $ref: '#/components/schemas/InterventionOption'
+        '400':
+          description: Richiesta non valida
           content:
-            '*/*':
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/ImportPreview"
-  /api/imports/buildings/commit:
-    post:
-      tags:
-      - import-controller
-      operationId: commitBuildings
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/CsvPayload"
-        required: true
-      responses:
-        "200":
-          description: OK
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: Token amministratore mancante o errato
           content:
-            '*/*':
+            application/problem+json:
               schema:
-                type: object
-                additionalProperties:
-                  type: object
-  /api/buildings:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: 'Scrittura disabilitata: token amministratore non configurato sul server'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: Errore interno
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/interventions/{id}:
     get:
       tags:
-      - building-controller
-      operationId: list_2
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/Building"
-    post:
-      tags:
-      - building-controller
-      operationId: create_1
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/Building"
-        required: true
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/Building"
-  /api/ai/propose:
-    post:
-      tags:
-      - ai-controller
-      operationId: propose
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/AiProposalRequest"
-        required: true
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ScenarioProposal"
-  /api/scenarios/ping:
-    get:
-      tags:
-      - scenario-controller
-      operationId: ping
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                type: object
-                additionalProperties:
-                  type: string
-  /api/runs:
-    get:
-      tags:
-      - audit-controller
-      operationId: list
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/OptimizationRun"
-  /api/runs/{id}:
-    get:
-      tags:
-      - audit-controller
-      operationId: get
+      - Interventi
+      summary: Dettaglio di un intervento
+      operationId: getIntervention
       parameters:
       - name: id
         in: path
@@ -277,17 +479,66 @@ paths:
         schema:
           type: string
       responses:
-        "200":
+        '200':
           description: OK
           content:
-            '*/*':
+            application/json:
               schema:
-                $ref: "#/components/schemas/OptimizationRun"
+                $ref: '#/components/schemas/InterventionOption'
+        '500':
+          description: Errore interno
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/map/buildings:
+    get:
+      tags:
+      - Mappa
+      summary: Edifici per la vista mappa
+      operationId: listMapBuildings
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Building'
+        '500':
+          description: Errore interno
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/runs:
+    get:
+      tags:
+      - Audit
+      summary: Elenca i run di ottimizzazione (audit)
+      operationId: listRuns
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OptimizationRun'
+        '500':
+          description: Errore interno
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
   /api/runs/scenario/{scenarioId}:
     get:
       tags:
-      - audit-controller
-      operationId: byScenario
+      - Audit
+      summary: Run di uno scenario, dal più recente
+      operationId: listRunsByScenario
       parameters:
       - name: scenarioId
         in: path
@@ -295,33 +546,26 @@ paths:
         schema:
           type: string
       responses:
-        "200":
+        '200':
           description: OK
           content:
-            '*/*':
+            application/json:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/OptimizationRun"
-  /api/map/buildings:
-    get:
-      tags:
-      - map-controller
-      operationId: mapBuildings
-      responses:
-        "200":
-          description: OK
+                  $ref: '#/components/schemas/OptimizationRun'
+        '500':
+          description: Errore interno
           content:
-            '*/*':
+            application/problem+json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/Building"
-  /api/interventions/{id}:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/runs/{id}:
     get:
       tags:
-      - intervention-controller
-      operationId: get_1
+      - Audit
+      summary: Dettaglio di un run con snapshot immutabile
+      operationId: getRun
       parameters:
       - name: id
         in: path
@@ -329,40 +573,162 @@ paths:
         schema:
           type: string
       responses:
-        "200":
+        '200':
           description: OK
           content:
-            '*/*':
+            application/json:
               schema:
-                $ref: "#/components/schemas/InterventionOption"
-  /api/intervention-types:
+                $ref: '#/components/schemas/OptimizationRun'
+        '500':
+          description: Errore interno
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/scenarios/ping:
     get:
       tags:
-      - intervention-controller
-      operationId: types
+      - Scenari
+      summary: Controllo di vitalità del servizio
+      operationId: ping
       responses:
-        "200":
+        '200':
           description: OK
           content:
-            '*/*':
+            application/json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/InterventionType"
-  /api/ai/status:
-    get:
+                type: object
+                additionalProperties:
+                  type: string
+        '500':
+          description: Errore interno
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/scenarios/{id}/optimize:
+    post:
       tags:
-      - ai-controller
-      operationId: status
+      - Scenari
+      summary: Ottimizza il portafoglio dello scenario
+      operationId: optimizeScenario
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OptimizeRequest'
+            example:
+              budgetCents: 20000000
+              objective: ENERGY_SAVING
+              candidateOptionIds:
+              - OPT-001
+              - OPT-002
+              - OPT-021
+              includeOptionIds:
+              - OPT-001
+              excludeOptionIds: []
+        required: true
       responses:
-        "200":
+        '200':
           description: OK
           content:
-            '*/*':
+            application/json:
               schema:
-                $ref: "#/components/schemas/AiStatusResponse"
+                $ref: '#/components/schemas/OptimizationResult'
+        '400':
+          description: Richiesta non valida
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: Errore interno
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/sensitivity/{scenarioId}/budget:
+    post:
+      tags:
+      - Sensibilità
+      summary: Analisi di sensibilità sul budget
+      operationId: budgetSensitivity
+      parameters:
+      - name: scenarioId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Request'
+            example:
+              baseBudgetCents: 20000000
+              objective: ENERGY_SAVING
+              candidateOptionIds:
+              - OPT-001
+              - OPT-002
+              - OPT-021
+              points: 11
+              minFactor: 0.5
+              maxFactor: 1.5
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+        '400':
+          description: Richiesta non valida
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: Errore interno
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
 components:
+  securitySchemes:
+    adminToken:
+      type: apiKey
+      in: header
+      name: X-Admin-Token
+      description: Token amministratore (variabile TEPO_ADMIN_TOKEN sul server). Senza token configurato le scritture
+        sono disabilitate (403).
   schemas:
+    AiProposalRequest:
+      required:
+      - text
+      type: object
+      properties:
+        text:
+          maxLength: 2000
+          minLength: 1
+          type: string
+    AiStatusResponse:
+      type: object
+      properties:
+        llmConfigured:
+          type: boolean
+        activeProvider:
+          type: string
+        notes:
+          type: array
+          items:
+            type: string
     Building:
       type: object
       properties:
@@ -400,139 +766,13 @@ components:
           - REAL
           - SYNTHETIC
           - MIXED
-    Request:
+    CsvPayload:
+      type: object
+      properties:
+        content:
+          type: string
       required:
-      - candidateOptionIds
-      - objective
-      type: object
-      properties:
-        baseBudgetCents:
-          minimum: 0
-          type: integer
-          format: int64
-        objective:
-          type: string
-          enum:
-          - ENERGY_SAVING
-          - ECONOMIC_SAVING
-          - CO2_REDUCTION
-        candidateOptionIds:
-          type: array
-          items:
-            type: string
-        points:
-          maximum: 51
-          minimum: 3
-          type: integer
-          format: int32
-        minFactor:
-          type: number
-          format: double
-        maxFactor:
-          type: number
-          format: double
-    Point:
-      type: object
-      properties:
-        budgetCents:
-          type: integer
-          format: int64
-        solverStatus:
-          type: string
-        optimalityProven:
-          type: boolean
-        objectiveValue:
-          type: integer
-          format: int64
-        totalInvestmentCents:
-          type: integer
-          format: int64
-        remainingBudgetCents:
-          type: integer
-          format: int64
-        numSelected:
-          type: integer
-          format: int32
-        selectedOptionsId:
-          type: array
-          items:
-            type: string
-    Result:
-      type: object
-      properties:
-        objective:
-          type: string
-        baseBudgetCents:
-          type: integer
-          format: int64
-        minBudgetCents:
-          type: integer
-          format: int64
-        maxBudgetCents:
-          type: integer
-          format: int64
-        points:
-          type: integer
-          format: int32
-        grid:
-          type: array
-          items:
-            $ref: "#/components/schemas/Point"
-        alwaysSelected:
-          type: array
-          items:
-            type: string
-        neverSelected:
-          type: array
-          items:
-            type: string
-        swing:
-          type: array
-          items:
-            type: string
-    OptimizeRequest:
-      type: object
-      properties:
-        budgetCents:
-          type: integer
-          format: int64
-        objective:
-          type: string
-          enum:
-          - ENERGY_SAVING
-          - ECONOMIC_SAVING
-          - CO2_REDUCTION
-        candidateOptionIds:
-          type: array
-          items:
-            type: string
-        incompatibilities:
-          type: array
-          items:
-            type: array
-            items:
-              type: string
-        prerequisites:
-          type: array
-          items:
-            type: array
-            items:
-              type: string
-        maxNumber:
-          type: integer
-          format: int32
-        maxNumberOptionIds:
-          type: array
-          items:
-            type: string
-        includeOptionIds:
-          type: array
-          items:
-            type: string
-        excludeOptionIds:
-          type: array
-          items:
-            type: string
+      - content
     Explanation:
       type: object
       properties:
@@ -541,6 +781,78 @@ components:
         reasonCode:
           type: string
         message:
+          type: string
+    ImportPreview:
+      type: object
+      properties:
+        valid:
+          type: integer
+          format: int32
+        invalid:
+          type: integer
+          format: int32
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/ImportRow'
+    ImportRow:
+      type: object
+      properties:
+        rowNumber:
+          type: integer
+          format: int32
+        id:
+          type: string
+        errors:
+          type: array
+          items:
+            type: string
+    InterventionOption:
+      type: object
+      properties:
+        id:
+          type: string
+        buildingId:
+          type: string
+        interventionTypeId:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        investmentCostCents:
+          type: integer
+          format: int64
+        annualEnergySavingScaled:
+          type: integer
+          format: int64
+        annualEconomicSavingCents:
+          type: integer
+          format: int64
+        annualCo2ReductionScaled:
+          type: integer
+          format: int64
+        provenance:
+          type: string
+          enum:
+          - REAL
+          - SYNTHETIC
+          - MIXED
+        source:
+          type: string
+        revision:
+          type: integer
+          format: int32
+    InterventionType:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        category:
+          type: string
+        description:
           type: string
     OptimizationResult:
       type: object
@@ -590,116 +902,7 @@ components:
         explanations:
           type: array
           items:
-            $ref: "#/components/schemas/Explanation"
-    InterventionOption:
-      type: object
-      properties:
-        id:
-          type: string
-        buildingId:
-          type: string
-        interventionTypeId:
-          type: string
-        name:
-          type: string
-        description:
-          type: string
-        investmentCostCents:
-          type: integer
-          format: int64
-        annualEnergySavingScaled:
-          type: integer
-          format: int64
-        annualEconomicSavingCents:
-          type: integer
-          format: int64
-        annualCo2ReductionScaled:
-          type: integer
-          format: int64
-        provenance:
-          type: string
-          enum:
-          - REAL
-          - SYNTHETIC
-          - MIXED
-        source:
-          type: string
-        revision:
-          type: integer
-          format: int32
-    CsvPayload:
-      type: object
-      properties:
-        content:
-          type: string
-    ImportPreview:
-      type: object
-      properties:
-        valid:
-          type: integer
-          format: int32
-        invalid:
-          type: integer
-          format: int32
-        rows:
-          type: array
-          items:
-            $ref: "#/components/schemas/ImportRow"
-    ImportRow:
-      type: object
-      properties:
-        rowNumber:
-          type: integer
-          format: int32
-        id:
-          type: string
-        errors:
-          type: array
-          items:
-            type: string
-    AiProposalRequest:
-      required:
-      - text
-      type: object
-      properties:
-        text:
-          maxLength: 2000
-          minLength: 0
-          type: string
-    ScenarioProposal:
-      type: object
-      properties:
-        budgetCents:
-          type: integer
-          format: int64
-        objective:
-          type: string
-          enum:
-          - ENERGY_SAVING
-          - ECONOMIC_SAVING
-          - CO2_REDUCTION
-        candidateOptionIds:
-          type: array
-          items:
-            type: string
-        explanation:
-          type: string
-        source:
-          type: string
-          enum:
-          - RULE_BASED
-          - LLM
-          - LLM_FALLBACK_RULE_BASED
-        missingInformation:
-          type: array
-          items:
-            type: string
-        warnings:
-          type: array
-          items:
-            type: string
-        requiresHumanReview:
-          type: boolean
+            $ref: '#/components/schemas/Explanation'
     OptimizationRun:
       type: object
       properties:
@@ -758,25 +961,216 @@ components:
         createdAt:
           type: string
           format: date-time
-    InterventionType:
+    OptimizeRequest:
       type: object
       properties:
-        id:
+        budgetCents:
+          type: integer
+          format: int64
+          minimum: 0
+        objective:
           type: string
-        name:
-          type: string
-        category:
-          type: string
-        description:
-          type: string
-    AiStatusResponse:
-      type: object
-      properties:
-        llmConfigured:
-          type: boolean
-        activeProvider:
-          type: string
-        notes:
+          enum:
+          - ENERGY_SAVING
+          - ECONOMIC_SAVING
+          - CO2_REDUCTION
+        candidateOptionIds:
           type: array
           items:
             type: string
+        incompatibilities:
+          type: array
+          items:
+            type: array
+            items:
+              type: string
+        prerequisites:
+          type: array
+          items:
+            type: array
+            items:
+              type: string
+        maxNumber:
+          type: integer
+          format: int32
+        maxNumberOptionIds:
+          type: array
+          items:
+            type: string
+        includeOptionIds:
+          type: array
+          items:
+            type: string
+        excludeOptionIds:
+          type: array
+          items:
+            type: string
+      required:
+      - budgetCents
+      - objective
+      - candidateOptionIds
+    Point:
+      type: object
+      properties:
+        budgetCents:
+          type: integer
+          format: int64
+        solverStatus:
+          type: string
+        optimalityProven:
+          type: boolean
+        objectiveValue:
+          type: integer
+          format: int64
+        totalInvestmentCents:
+          type: integer
+          format: int64
+        remainingBudgetCents:
+          type: integer
+          format: int64
+        numSelected:
+          type: integer
+          format: int32
+        selectedOptionsId:
+          type: array
+          items:
+            type: string
+    ProblemDetail:
+      type: object
+      description: Errore RFC 7807 restituito da GlobalExceptionHandler e AdminTokenFilter.
+      properties:
+        type:
+          type: string
+          format: uri
+          example: https://tepo.onrender.com/problems/400
+        title:
+          type: string
+          example: Richiesta non valida
+        status:
+          type: integer
+          format: int32
+          example: 400
+        detail:
+          type: string
+          example: candidateOptionIds obbligatorio e non vuoto
+        instance:
+          type: string
+          example: /api/scenarios/demo/optimize
+        timestamp:
+          type: string
+          format: date-time
+    Request:
+      required:
+      - baseBudgetCents
+      - objective
+      - candidateOptionIds
+      type: object
+      properties:
+        baseBudgetCents:
+          minimum: 0
+          type: integer
+          format: int64
+        objective:
+          type: string
+          enum:
+          - ENERGY_SAVING
+          - ECONOMIC_SAVING
+          - CO2_REDUCTION
+        candidateOptionIds:
+          type: array
+          items:
+            type: string
+        points:
+          maximum: 51
+          minimum: 3
+          type: integer
+          format: int32
+        minFactor:
+          type: number
+          format: double
+        maxFactor:
+          type: number
+          format: double
+        incompatibilities:
+          type: array
+          items: &id002
+            type: array
+            items:
+              type: string
+        prerequisites:
+          type: array
+          items: *id002
+        maxNumber:
+          type: integer
+          format: int32
+        maxNumberOptionIds:
+          type: array
+          items:
+            type: string
+    Result:
+      type: object
+      properties:
+        objective:
+          type: string
+        baseBudgetCents:
+          type: integer
+          format: int64
+        minBudgetCents:
+          type: integer
+          format: int64
+        maxBudgetCents:
+          type: integer
+          format: int64
+        points:
+          type: integer
+          format: int32
+        grid:
+          type: array
+          items:
+            $ref: '#/components/schemas/Point'
+        alwaysSelected:
+          type: array
+          items:
+            type: string
+        neverSelected:
+          type: array
+          items:
+            type: string
+        swing:
+          type: array
+          items:
+            type: string
+    ScenarioProposal:
+      type: object
+      properties:
+        budgetCents:
+          type: integer
+          format: int64
+        objective:
+          type: string
+          enum:
+          - ENERGY_SAVING
+          - ECONOMIC_SAVING
+          - CO2_REDUCTION
+        candidateOptionIds:
+          type: array
+          items:
+            type: string
+        explanation:
+          type: string
+        source:
+          type: string
+          enum:
+          - RULE_BASED
+          - LLM
+          - LLM_FALLBACK_RULE_BASED
+        missingInformation:
+          type: array
+          items:
+            type: string
+        warnings:
+          type: array
+          items:
+            type: string
+        requiresHumanReview:
+          type: boolean
