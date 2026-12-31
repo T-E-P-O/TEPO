@@ -32,7 +32,9 @@ const fakePayload = (budget: number) => ({
   incompatibilities: [],
   prerequisites: [],
   maxNumber: null,
-  maxNumberOptionIds: []
+  maxNumberOptionIds: [],
+  includeOptionIds: [],
+  excludeOptionIds: []
 });
 
 describe('ComparePage', () => {

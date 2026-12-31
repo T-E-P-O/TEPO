@@ -16,7 +16,9 @@ const fakePayload: OptimizePayload = {
   incompatibilities: [],
   prerequisites: [],
   maxNumber: null,
-  maxNumberOptionIds: []
+  maxNumberOptionIds: [],
+  includeOptionIds: [],
+  excludeOptionIds: []
 };
 
 const fakeResult: OptimizationResult = {
