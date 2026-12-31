@@ -7,6 +7,7 @@ import it.unitn.tepo.domain.Objective;
 import it.unitn.tepo.optimization.CandidateOption;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Service;
 
@@ -33,6 +34,7 @@ public class LlmAiAssistant implements AiAssistant {
     private final AiConfigService configService;
     private final BuildingRepository buildingRepo;
 
+    @Autowired
     public LlmAiAssistant(AiProviderProperties props,
                           LlmClient client,
                           LlmResponseParser parser,
