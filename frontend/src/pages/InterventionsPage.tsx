@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/ui/Icon';
 import {
   Badge,
@@ -33,6 +33,10 @@ import {
   solverStatusTone
 } from '../lib/labels';
 import { fetchBuildings, fetchInterventions, fetchInterventionTypes } from '../services/api';
+import { ContextMenu, MenuButton, openOnContextMenu } from '../components/ui/ContextMenu';
+import type { ContextMenuState } from '../components/ui/ContextMenu';
+import { useContextActions } from '../hooks/useContextActions';
+import { loadScenarioDraft } from '../services/scenarioStore';
 import type { OptimizationResult } from '../types';
 import '../styles/pages/interventions.css';
 
@@ -140,8 +144,17 @@ export default function InterventionsPage() {
   const last = session.last;
   const result = last?.result ?? null;
 
+  const [searchParams] = useSearchParams();
   const [query, setQuery] = useState('');
-  const [buildingFilter, setBuildingFilter] = useState('');
+  const [buildingFilter, setBuildingFilter] = useState(searchParams.get('building') ?? '');
+  const [menu, setMenu] = useState<ContextMenuState | null>(null);
+  const { interventionItems } = useContextActions();
+  const draft = loadScenarioDraft();
+
+  useEffect(() => {
+    const building = searchParams.get('building');
+    if (building) setBuildingFilter(building);
+  }, [searchParams]);
   const [typeFilter, setTypeFilter] = useState('');
   const [costMin, setCostMin] = useState('');
   const [costMax, setCostMax] = useState('');
@@ -501,15 +514,33 @@ export default function InterventionsPage() {
                     />
                     <th scope="col">Provenienza</th>
                     <th scope="col">Stato</th>
+                    <th scope="col" className="table__actions"><span className="sr-only">Azioni</span></th>
                   </tr>
                 </thead>
                 <tbody>
                   {sorting.sorted.map((row) => (
-                    <tr key={row.id}>
+                    <tr
+                      key={row.id}
+                      onContextMenu={openOnContextMenu((x, y, returnTo) =>
+                        setMenu({
+                          x,
+                          y,
+                          returnTo,
+                          label: `Azioni per ${row.name}`,
+                          items: interventionItems(row)
+                        })
+                      )}
+                    >
                       <td className="mono">{row.id}</td>
                       <td className="cell-muted">{row.buildingName}</td>
                       <td>
                         <span className="interventions-name">{row.name}</span>
+                        {draft?.includeOptionIds.includes(row.id) && (
+                          <Badge tone="accent">Forzato</Badge>
+                        )}
+                        {draft?.excludeOptionIds.includes(row.id) && (
+                          <Badge tone="warn">Escluso</Badge>
+                        )}
                         {row.description && (
                           <span className="interventions-description" title={row.description}>
                             {row.description}
@@ -530,6 +561,20 @@ export default function InterventionsPage() {
                       <td>
                         <Badge tone={statusTone(row.status)}>{statusLabel(row.status)}</Badge>
                       </td>
+                      <td className="table__actions">
+                        <MenuButton
+                          label={`Azioni per ${row.name}`}
+                          onOpen={(x, y, returnTo) =>
+                            setMenu({
+                              x,
+                              y,
+                              returnTo,
+                              label: `Azioni per ${row.name}`,
+                              items: interventionItems(row)
+                            })
+                          }
+                        />
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -538,6 +583,7 @@ export default function InterventionsPage() {
           )
         )}
       </Panel>
+      <ContextMenu state={menu} onClose={() => setMenu(null)} />
     </div>
   );
 }

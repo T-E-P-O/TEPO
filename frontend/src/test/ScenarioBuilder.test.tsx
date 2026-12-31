@@ -12,7 +12,9 @@ const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
   saveLastResult: vi.fn(),
   saveAsScenario: vi.fn(),
-  loadScenario: vi.fn()
+  loadScenario: vi.fn(),
+  loadScenarioDraft: vi.fn(),
+  saveScenarioDraft: vi.fn()
 }));
 
 vi.mock('react-router-dom', () => ({
@@ -22,7 +24,9 @@ vi.mock('react-router-dom', () => ({
 vi.mock('../services/scenarioStore', () => ({
   saveLastResult: mocks.saveLastResult,
   saveAsScenario: mocks.saveAsScenario,
-  loadScenario: mocks.loadScenario
+  loadScenario: mocks.loadScenario,
+  loadScenarioDraft: mocks.loadScenarioDraft,
+  saveScenarioDraft: mocks.saveScenarioDraft
 }));
 
 import ScenarioBuilder from '../pages/ScenarioBuilder';
@@ -151,6 +155,7 @@ describe('ScenarioBuilder', () => {
     mocks.saveAsScenario.mockReset();
     mocks.loadScenario.mockReset();
     mocks.loadScenario.mockReturnValue(null);
+    mocks.loadScenarioDraft.mockReturnValue(null);
     window.sessionStorage.clear();
   });
 

@@ -15,6 +15,7 @@ export type ToastInput = {
   kind?: ToastKind;
   title: string;
   text?: string;
+  action?: { label: string; onClick: () => void };
 };
 
 type ToastItem = ToastInput & { id: number };
@@ -79,6 +80,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             <div className="toast__body">
               <p className="toast__title">{item.title}</p>
               {item.text && <p className="toast__text">{item.text}</p>}
+              {item.action && (
+                <button
+                  type="button"
+                  className="toast__action"
+                  onClick={() => {
+                    item.action?.onClick();
+                    dismiss(item.id);
+                  }}
+                >
+                  {item.action.label}
+                </button>
+              )}
             </div>
             <button
               type="button"
