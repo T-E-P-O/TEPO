@@ -131,7 +131,10 @@ public class LlmAiAssistant implements AiAssistant {
                                                  String originalText,
                                                  Map<String, String> maskedToReal) {
         List<String> warnings = new ArrayList<>(PlainText.cleanAll(parsed.warnings()));
-        List<String> missing = new ArrayList<>(PlainText.cleanAll(parsed.missingInformation()));
+        List<String> missing = new ArrayList<>(PlainText.cleanAll(parsed.missingInformation())
+                .stream()
+                .filter(m -> !m.equalsIgnoreCase("budget") && !m.equalsIgnoreCase("obiettivo"))
+                .toList());
 
         // 1) Obiettivo: riconosciuto oppure mancante, mai un default presentato come scelta.
         Objective objective = parser.parseObjective(parsed.objective());
@@ -198,9 +201,9 @@ public class LlmAiAssistant implements AiAssistant {
     }
 
     private static void addMissing(List<String> missing, String question) {
+        String prefix = question.substring(0, question.indexOf(':')).toLowerCase() + ":";
         boolean alreadyAsked = missing.stream()
-                .anyMatch(m -> m.toLowerCase().startsWith(
-                        question.substring(0, question.indexOf(':')).toLowerCase()));
+                .anyMatch(m -> m.toLowerCase().startsWith(prefix));
         if (!alreadyAsked) missing.add(question);
     }
 

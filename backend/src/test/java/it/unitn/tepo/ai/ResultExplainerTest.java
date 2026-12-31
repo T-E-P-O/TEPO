@@ -170,11 +170,9 @@ class ResultExplainerTest {
         String[] captured = new String[1];
         LlmClient faithful = (sys, usr) -> {
             captured[0] = usr;
-            return """
-                    {"answer":"Con budget di 100.000 euro avete investito 90.000 euro "
-                     + "e restano 10.000 euro. INT-001 e INT-002 sono selezionati.",
-                     "citedOptionIds":["INT-001","INT-002"]}
-                    """;
+            return "{\"answer\":\"Con budget di 100.000 euro avete investito 90.000 euro "
+                    + "e restano 10.000 euro. INT-001 e INT-002 sono selezionati.\","
+                    + "\"citedOptionIds\":[\"INT-001\",\"INT-002\"]}";
         };
         var answer = explainer(faithful, true).explain("run-1", "Spiegami il portafoglio");
         assertEquals(ScenarioProposal.ProposalSource.LLM, answer.source());
