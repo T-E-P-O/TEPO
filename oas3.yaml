@@ -525,6 +525,14 @@ components:
           type: array
           items:
             type: string
+        includeOptionIds:
+          type: array
+          items:
+            type: string
+        excludeOptionIds:
+          type: array
+          items:
+            type: string
     Explanation:
       type: object
       properties:
