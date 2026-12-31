@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import { Icon } from '../components/ui/Icon';
@@ -30,6 +30,16 @@ import {
 } from '../lib/labels';
 import { fetchBuildings, fetchInterventions } from '../services/api';
 import type { StoredScenario } from '../types';
+import {
+  ConfirmDialog,
+  ContextMenu,
+  MenuButton,
+  openOnContextMenu
+} from '../components/ui/ContextMenu';
+import type { ContextMenuState } from '../components/ui/ContextMenu';
+import { useContextActions } from '../hooks/useContextActions';
+import { useToast } from '../components/ui/Toast';
+import { deleteScenario } from '../services/scenarioStore';
 import '../styles/pages/compare.css';
 
 // Tipi e piccoli helper
@@ -51,13 +61,15 @@ function spineTone(delta: number): string {
 type ScenarioSideProps = {
   tag: 'A' | 'B';
   scenario: StoredScenario;
+  onMenu: (x: number, y: number, returnTo: HTMLElement | null) => void;
 };
 
-function ScenarioSide({ tag, scenario }: ScenarioSideProps) {
+function ScenarioSide({ tag, scenario, onMenu }: ScenarioSideProps) {
   return (
     <article
       className={`compare-hinge__side compare-hinge__side--${tag.toLowerCase()}`}
       aria-label={`Scenario ${tag}`}
+      onContextMenu={openOnContextMenu(onMenu)}
     >
       <header className="compare-hinge__head">
         <span className="compare-hinge__tag" aria-hidden="true">
@@ -67,6 +79,10 @@ function ScenarioSide({ tag, scenario }: ScenarioSideProps) {
           <h2 className="compare-hinge__name">{scenario.name}</h2>
           <p className="compare-hinge__meta">Salvato il {formatDateTime(scenario.createdAt)}</p>
         </div>
+        <MenuButton
+          label={`Azioni per Scenario ${tag}`}
+          onOpen={(x, y, returnTo) => onMenu(x, y, returnTo)}
+        />
       </header>
       <dl className="dl compare-hinge__facts">
         <dt>Obiettivo</dt>
@@ -92,6 +108,48 @@ function ScenarioSide({ tag, scenario }: ScenarioSideProps) {
 
 export default function ComparePage() {
   const session = useSession();
+  const toast = useToast();
+  const { scenarioItems } = useContextActions();
+  const [menu, setMenu] = useState<ContextMenuState | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<'A' | 'B' | null>(null);
+
+  const openScenarioMenu = (
+    slot: 'A' | 'B',
+    x: number,
+    y: number,
+    returnTo: HTMLElement | null
+  ) =>
+    setMenu({
+      x,
+      y,
+      returnTo,
+      label: `Azioni per Scenario ${slot}`,
+      items: scenarioItems(
+        slot,
+        slot === 'A' ? Boolean(session.scenarioB) : Boolean(session.scenarioA),
+        () => setConfirmDelete(slot)
+      )
+    });
+
+  const deleteDialog = confirmDelete ? (
+    <ConfirmDialog
+      title={`Eliminare Scenario ${confirmDelete}?`}
+      confirmLabel={`Elimina Scenario ${confirmDelete}`}
+      onCancel={() => setConfirmDelete(null)}
+      onConfirm={() => {
+        deleteScenario(confirmDelete);
+        toast.push({
+          kind: 'ok',
+          title: `Scenario ${confirmDelete} eliminato`,
+          text: 'Lo slot è di nuovo libero in questa sessione.'
+        });
+        setConfirmDelete(null);
+      }}
+    >
+      Lo scenario salvato nello slot {confirmDelete} verrà rimosso da questa sessione.
+      L&apos;operazione non è annullabile.
+    </ConfirmDialog>
+  ) : null;
   const optionsQuery = useAsyncData(() => fetchInterventions(), []);
   const buildingsQuery = useAsyncData(() => fetchBuildings(), []);
 
@@ -111,6 +169,24 @@ export default function ComparePage() {
           title="Confronto scenari"
           subtitle="Due portafogli salvati, un confronto diretto."
         />
+        {(scenarioA || scenarioB) && (
+          <section className="compare-hinge" aria-label="Scenario salvato">
+            {scenarioA && (
+              <ScenarioSide
+                tag="A"
+                scenario={scenarioA}
+                onMenu={(x, y, returnTo) => openScenarioMenu('A', x, y, returnTo)}
+              />
+            )}
+            {scenarioB && (
+              <ScenarioSide
+                tag="B"
+                scenario={scenarioB}
+                onMenu={(x, y, returnTo) => openScenarioMenu('B', x, y, returnTo)}
+              />
+            )}
+          </section>
+        )}
         <EmptyState
           icon="compare"
           title="Servono due scenari salvati"
@@ -123,6 +199,8 @@ export default function ComparePage() {
           Salva il portafoglio proposto nello slot A e un secondo esito nello slot B, poi torna qui
           per leggere le differenze tra i due scenari.
         </EmptyState>
+        <ContextMenu state={menu} onClose={() => setMenu(null)} />
+        {deleteDialog}
       </div>
     );
   }
@@ -305,7 +383,7 @@ export default function ComparePage() {
         className="compare-hinge"
         aria-label="Confronto diretto tra Scenario A e Scenario B"
       >
-        <ScenarioSide tag="A" scenario={scenarioA} />
+        <ScenarioSide tag="A" scenario={scenarioA} onMenu={(x, y, returnTo) => openScenarioMenu('A', x, y, returnTo)} />
 
         <div className="compare-hinge__spine" role="group" aria-label="Differenze B meno A">
           <p className="compare-hinge__spine-title">Differenza B − A</p>
@@ -319,7 +397,7 @@ export default function ComparePage() {
           </ul>
         </div>
 
-        <ScenarioSide tag="B" scenario={scenarioB} />
+        <ScenarioSide tag="B" scenario={scenarioB} onMenu={(x, y, returnTo) => openScenarioMenu('B', x, y, returnTo)} />
       </section>
 
       <Panel
@@ -452,6 +530,8 @@ export default function ComparePage() {
           </div>
         </Panel>
       </div>
+      <ContextMenu state={menu} onClose={() => setMenu(null)} />
+      {deleteDialog}
     </div>
   );
 }

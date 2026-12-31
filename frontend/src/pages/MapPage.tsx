@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CircleMarker, MapContainer, Popup, TileLayer, useMap } from 'react-leaflet';
+import { useSearchParams } from 'react-router-dom';
 import 'leaflet/dist/leaflet.css';
 import { fetchInterventions, fetchMapBuildings } from '../services/api';
 import { useAsyncData } from '../hooks/useAsyncData';
@@ -32,6 +33,9 @@ import type { BuildingRow, BuildingState } from '../lib/mapConfig';
 import { formatNumber } from '../lib/format';
 import { selectedCountLabel } from '../lib/labels';
 import type { Building, InterventionOption } from '../types';
+import { ContextMenu, MenuButton, openOnContextMenu } from '../components/ui/ContextMenu';
+import type { ContextMenuState } from '../components/ui/ContextMenu';
+import { useContextActions } from '../hooks/useContextActions';
 import '../styles/pages/map.css';
 
 function MapController({ selectedBuilding }: { selectedBuilding: Building | null }) {
@@ -72,8 +76,11 @@ export default function MapPage() {
   const buildingsQuery = useAsyncData(fetchMapBuildings, []);
   const interventionsQuery = useAsyncData(() => fetchInterventions(), []);
 
+  const [searchParams] = useSearchParams();
   const [search, setSearch] = useState('');
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(searchParams.get('building'));
+  const [menu, setMenu] = useState<ContextMenuState | null>(null);
+  const { buildingItems } = useContextActions();
   const listRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
 
   const buildings = buildingsQuery.data ?? EMPTY_BUILDINGS;
@@ -171,6 +178,32 @@ export default function MapPage() {
 
   const tiles = TILES[theme];
 
+  const openBuildingMenu = (
+    row: BuildingRow,
+    x: number,
+    y: number,
+    returnTo: HTMLElement | null
+  ) =>
+    setMenu({
+      x,
+      y,
+      returnTo,
+      label: `Azioni per ${row.building.name}`,
+      items: buildingItems(
+        row.building,
+        (optionsByBuilding.get(row.building.id) ?? []).map((option) => option.id),
+        {
+          detailLabel: 'Dettaglio edificio',
+          mapLabel: 'Centra sulla mappa',
+          onDetail: () => selectBuilding(row.building.id)
+        }
+      ).map((item) =>
+        item.id === 'mappa'
+          ? { ...item, onSelect: () => selectBuilding(row.building.id) }
+          : item
+      )
+    });
+
   const selectBuilding = (buildingId: string) => {
     setSelectedId(buildingId);
     const node = listRefs.current.get(buildingId);
@@ -247,7 +280,18 @@ export default function MapPage() {
                             weight: path.weight,
                             dashArray: path.dashArray
                           }}
-                          eventHandlers={{ click: () => selectBuilding(row.building.id) }}
+                          eventHandlers={{
+                            click: () => selectBuilding(row.building.id),
+                            contextmenu: (event) => {
+                              event.originalEvent.preventDefault();
+                              openBuildingMenu(
+                                row,
+                                event.originalEvent.clientX,
+                                event.originalEvent.clientY,
+                                null
+                              );
+                            }
+                          }}
                         >
                           <Popup>
                             <div className="map-popup">
@@ -274,6 +318,12 @@ export default function MapPage() {
                                 >
                                   Dettagli interventi ({row.optionCount})
                                 </button>
+                                <MenuButton
+                                  label={`Azioni per ${row.building.name}`}
+                                  onOpen={(x, y, returnTo) =>
+                                    openBuildingMenu(row, x, y, returnTo)
+                                  }
+                                />
                               </div>
                             </div>
                           </Popup>
@@ -371,7 +421,13 @@ export default function MapPage() {
                   {filteredRows.map((row) => {
                     const isSelected = row.building.id === selectedId;
                     return (
-                      <li key={row.building.id}>
+                      <li
+                        key={row.building.id}
+                        className="map-list__row"
+                        onContextMenu={openOnContextMenu((x, y, returnTo) =>
+                          openBuildingMenu(row, x, y, returnTo)
+                        )}
+                      >
                         <button
                           type="button"
                           className={`map-list__item${isSelected ? ' is-selected' : ''}`}
@@ -399,6 +455,10 @@ export default function MapPage() {
                             )}
                           </span>
                         </button>
+                        <MenuButton
+                          label={`Azioni per ${row.building.name}`}
+                          onOpen={(x, y, returnTo) => openBuildingMenu(row, x, y, returnTo)}
+                        />
                       </li>
                     );
                   })}
@@ -425,6 +485,7 @@ export default function MapPage() {
           </aside>
         </section>
       )}
+      <ContextMenu state={menu} onClose={() => setMenu(null)} />
     </div>
   );
 }

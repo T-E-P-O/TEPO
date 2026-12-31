@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/ui/Icon';
 import {
   Badge,
@@ -19,6 +19,9 @@ import { formatNumber } from '../lib/format';
 import { provenanceLabel, provenanceTone } from '../lib/labels';
 import { fetchBuildings, fetchInterventions } from '../services/api';
 import type { Building } from '../types';
+import { ContextMenu, MenuButton, openOnContextMenu } from '../components/ui/ContextMenu';
+import type { ContextMenuState } from '../components/ui/ContextMenu';
+import { useContextActions } from '../hooks/useContextActions';
 import '../styles/pages/buildings.css';
 
 type BuildingRow = Building & { interventionCount: number };
@@ -26,18 +29,23 @@ type BuildingRow = Building & { interventionCount: number };
 type CatalogData = {
   buildings: Building[];
   interventionCountByBuilding: Map<string, number>;
+  optionIdsByBuilding: Map<string, string[]>;
 };
 
 async function loadCatalog(): Promise<CatalogData> {
   const [buildings, options] = await Promise.all([fetchBuildings(), fetchInterventions()]);
   const interventionCountByBuilding = new Map<string, number>();
+  const optionIdsByBuilding = new Map<string, string[]>();
   for (const option of options) {
     interventionCountByBuilding.set(
       option.buildingId,
       (interventionCountByBuilding.get(option.buildingId) ?? 0) + 1
     );
+    const ids = optionIdsByBuilding.get(option.buildingId) ?? [];
+    ids.push(option.id);
+    optionIdsByBuilding.set(option.buildingId, ids);
   }
-  return { buildings, interventionCountByBuilding };
+  return { buildings, interventionCountByBuilding, optionIdsByBuilding };
 }
 
 function formatSurface(surfaceM2: number | null): string {
@@ -47,6 +55,11 @@ function formatSurface(surfaceM2: number | null): string {
 
 export default function BuildingsPage() {
   const catalog = useAsyncData(loadCatalog, []);
+  const [searchParams] = useSearchParams();
+  const highlightedId = searchParams.get('building');
+  const [menu, setMenu] = useState<ContextMenuState | null>(null);
+  const { buildingItems } = useContextActions();
+  const rowRefs = useRef<Map<string, HTMLTableRowElement>>(new Map());
   const [query, setQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
 
@@ -99,6 +112,11 @@ export default function BuildingsPage() {
     setQuery('');
     setTypeFilter('');
   };
+
+  useEffect(() => {
+    if (!highlightedId || !catalog.data) return;
+    rowRefs.current.get(highlightedId)?.scrollIntoView({ block: 'center' });
+  }, [highlightedId, catalog.data]);
 
   const totalSurface = rows.reduce((total, row) => total + (row.surfaceM2 ?? 0), 0);
   const totalInterventions = rows.reduce((total, row) => total + row.interventionCount, 0);
@@ -255,11 +273,32 @@ export default function BuildingsPage() {
                       align="right"
                     />
                     <th scope="col">Provenienza</th>
+                    <th scope="col" className="table__actions"><span className="sr-only">Azioni</span></th>
                   </tr>
                 </thead>
                 <tbody>
                   {sorting.sorted.map((row) => (
-                    <tr key={row.id}>
+                    <tr
+                      key={row.id}
+                      ref={(node) => {
+                        if (node) rowRefs.current.set(row.id, node);
+                        else rowRefs.current.delete(row.id);
+                      }}
+                      className={row.id === highlightedId ? 'is-highlighted' : undefined}
+                      aria-current={row.id === highlightedId ? 'true' : undefined}
+                      onContextMenu={openOnContextMenu((x, y, returnTo) =>
+                        setMenu({
+                          x,
+                          y,
+                          returnTo,
+                          label: `Azioni per ${row.name}`,
+                          items: buildingItems(
+                            row,
+                            catalog.data?.optionIdsByBuilding.get(row.id) ?? []
+                          )
+                        })
+                      )}
+                    >
                       <td className="mono">{row.id}</td>
                       <td>
                         <span className="buildings-name">{row.name}</span>
@@ -276,6 +315,23 @@ export default function BuildingsPage() {
                           {provenanceLabel(row.provenance)}
                         </Badge>
                       </td>
+                      <td className="table__actions">
+                        <MenuButton
+                          label={`Azioni per ${row.name}`}
+                          onOpen={(x, y, returnTo) =>
+                            setMenu({
+                              x,
+                              y,
+                              returnTo,
+                              label: `Azioni per ${row.name}`,
+                              items: buildingItems(
+                                row,
+                                catalog.data?.optionIdsByBuilding.get(row.id) ?? []
+                              )
+                            })
+                          }
+                        />
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -284,6 +340,7 @@ export default function BuildingsPage() {
           )
         )}
       </Panel>
+      <ContextMenu state={menu} onClose={() => setMenu(null)} />
     </div>
   );
 }

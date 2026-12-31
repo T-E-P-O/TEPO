@@ -26,6 +26,9 @@ export type IconName =
   | 'memo'
   | 'file'
   | 'inbox'
+  | 'more'
+  | 'plus'
+  | 'trash'
 
 
 const paths: Record<IconName, ReactNode> = {
@@ -179,6 +182,27 @@ const paths: Record<IconName, ReactNode> = {
     <>
       <path d="M5 3h9l5 5v13H5z" />
       <path d="M14 3v5h5" />
+    </>
+  ),
+  more: (
+    <>
+      <circle cx="5" cy="12" r="1" fill="currentColor" />
+      <circle cx="12" cy="12" r="1" fill="currentColor" />
+      <circle cx="19" cy="12" r="1" fill="currentColor" />
+    </>
+  ),
+  plus: (
+    <>
+      <path d="M12 5v14" />
+      <path d="M5 12h14" />
+    </>
+  ),
+  trash: (
+    <>
+      <path d="M4 7h16" />
+      <path d="M9 7V4h6v3" />
+      <path d="M6 7l1 13h10l1-13" />
+      <path d="M10 11v5M14 11v5" />
     </>
   ),
   inbox: (
