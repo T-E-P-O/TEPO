@@ -1,23 +1,26 @@
 package it.unitn.tepo.ai;
 
 import it.unitn.tepo.ai.llm.*;
+import it.unitn.tepo.application.BuildingRepository;
 import it.unitn.tepo.application.InterventionOptionRepository;
 import it.unitn.tepo.domain.Objective;
 import it.unitn.tepo.optimization.CandidateOption;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.context.annotation.Profile;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.HashMap;
 
 // Assistente LLM: in errore torna alle regole locali; propone, non modifica mai i dati.
 @Service
-@Profile("llm")
 @Primary
 public class LlmAiAssistant implements AiAssistant {
 
@@ -28,17 +31,30 @@ public class LlmAiAssistant implements AiAssistant {
     private final LlmResponseParser parser;
     private final RuleBasedAiAssistant ruleBased;
     private final InterventionOptionRepository optionRepo;
+    private final AiConfigService configService;
+    private final BuildingRepository buildingRepo;
 
+    @Autowired
     public LlmAiAssistant(AiProviderProperties props,
                           LlmClient client,
                           LlmResponseParser parser,
                           RuleBasedAiAssistant ruleBased,
-                          InterventionOptionRepository optionRepo) {
+                          InterventionOptionRepository optionRepo,
+                          AiConfigService configService,
+                          BuildingRepository buildingRepo) {
         this.props = props;
         this.client = client;
         this.parser = parser;
         this.ruleBased = ruleBased;
         this.optionRepo = optionRepo;
+        this.configService = configService;
+        this.buildingRepo = buildingRepo;
+    }
+
+    // Costruttore per test unitari senza db: configurazione da sole proprieta.
+    LlmAiAssistant(AiProviderProperties props, LlmClient client, LlmResponseParser parser,
+                   RuleBasedAiAssistant ruleBased, InterventionOptionRepository optionRepo) {
+        this(props, client, parser, ruleBased, optionRepo, null, null);
     }
 
     @Override
@@ -53,19 +69,24 @@ public class LlmAiAssistant implements AiAssistant {
             log.info("Richiesta AI troncata a {} caratteri", props.getMaxInputLength());
         }
 
-        if (!props.isConfigured()) {
+        AiConfigService.EffectiveConfig config = configService != null
+                ? configService.effective() : envOnlyConfig();
+        if (!config.llmUsable()) {
             return fallback(text, "Provider LLM non configurato: uso assistente locale deterministico.",
                     null);
         }
 
         List<CandidateOption> candidates = snapshotCandidates();
+        Map<String, String> maskedToReal = new HashMap<>();
+        String userPrompt = buildPrompt(text, candidates, config, maskedToReal);
+        if (configService != null) {
+            configService.audit("PROPOSE", "sistema", config.provider(), config.model(), userPrompt);
+        }
 
         String raw;
         try {
-            raw = client.complete(
-                    LlmPromptTemplates.SYSTEM_PROMPT,
-                    LlmPromptTemplates.userPrompt(text, candidates)
-            );
+            raw = client.complete(LlmPromptTemplates.SYSTEM_PROMPT, userPrompt,
+                    config, props.getTimeoutSeconds());
         } catch (LlmClientException ex) {
             log.info("LLM call failed: kind={} msg={}", ex.getKind(), ex.getMessage());
             return fallback(text, "Errore dal provider LLM (" + ex.getKind() + "): "
@@ -82,7 +103,7 @@ public class LlmAiAssistant implements AiAssistant {
         }
 
         try {
-            return mergeWithValidation(parsed, candidates, text);
+            return mergeWithValidation(parsed, candidates, text, maskedToReal);
         } catch (IllegalArgumentException ex) {
             log.info("LLM proposal invalid: {}", ex.getMessage());
             return fallback(text, "Proposta LLM non valida: " + ex.getMessage()
@@ -92,7 +113,8 @@ public class LlmAiAssistant implements AiAssistant {
 
     private ScenarioProposal mergeWithValidation(LlmRawProposal parsed,
                                                  List<CandidateOption> candidates,
-                                                 String originalText) {
+                                                 String originalText,
+                                                 Map<String, String> maskedToReal) {
         List<String> warnings = new ArrayList<>(safe(parsed.warnings()));
         List<String> missing = new ArrayList<>(safe(parsed.missingInformation()));
 
@@ -128,7 +150,9 @@ public class LlmAiAssistant implements AiAssistant {
         // 4) excludedOptionIds: filtra solo ID presenti nel catalogo.
         Set<String> validIds = new HashSet<>();
         for (CandidateOption c : candidates) validIds.add(c.id());
-        List<String> excluded = parser.filterValidIds(parsed.excludedOptionIds(), validIds);
+        List<String> translated = safe(parsed.excludedOptionIds()).stream()
+                .map(id -> maskedToReal.getOrDefault(id, id)).toList();
+        List<String> excluded = parser.filterValidIds(translated, validIds);
         int dropped = (parsed.excludedOptionIds() == null ? 0
                 : parsed.excludedOptionIds().size()) - excluded.size();
         if (dropped > 0) {
@@ -175,6 +199,56 @@ public class LlmAiAssistant implements AiAssistant {
                 warnings,
                 true
         );
+    }
+
+    private AiConfigService.EffectiveConfig envOnlyConfig() {
+        String key = props.getApiKey() == null ? "" : props.getApiKey().trim();
+        if (!props.isEnvConfigured()) {
+            return new AiConfigService.EffectiveConfig(null, null, null, "", "none",
+                    props.isAggregateOnly(), false, null);
+        }
+        return new AiConfigService.EffectiveConfig(
+                props.getProvider() == null || props.getProvider().isBlank() ? "custom" : props.getProvider(),
+                AiProviders.normalizeBase(props.getEndpoint()), props.getModel(), key,
+                "env", props.isAggregateOnly(), !key.isBlank(), null);
+    }
+
+    // Solo aggregati (default): edifici ED-001, interventi INT-001, fascia di consumo.
+    // La mappatura resta lato server e le esclusioni tornano agli ID reali.
+    private String buildPrompt(String text, List<CandidateOption> candidates,
+                               AiConfigService.EffectiveConfig config,
+                               Map<String, String> maskedToReal) {
+        if (!config.aggregateOnly()) {
+            return LlmPromptTemplates.userPrompt(text, candidates);
+        }
+        Map<String, String> buildingCodes = new TreeMap<>();
+        Map<String, String> optionCodes = new HashMap<>();
+        int ed = 0;
+        for (CandidateOption c : candidates) {
+            if (!buildingCodes.containsKey(c.buildingId())) {
+                buildingCodes.put(c.buildingId(), String.format("ED-%03d", ++ed));
+            }
+        }
+        int in = 0;
+        for (CandidateOption c : candidates) {
+            String code = String.format("INT-%03d", ++in);
+            optionCodes.put(c.id(), code);
+            maskedToReal.put(code, c.id());
+        }
+        Map<String, String> bands = new HashMap<>();
+        if (buildingRepo != null) {
+            buildingRepo.findAll().forEach(b -> bands.put(b.getId(), consumptionBand(
+                    b.getAnnualEnergyConsumptionKwh())));
+        }
+        return LlmPromptTemplates.maskedUserPrompt(text, candidates, buildingCodes, optionCodes, bands);
+    }
+
+    static String consumptionBand(Double kwh) {
+        if (kwh == null) return "n/d";
+        if (kwh < 50_000) return "sotto 50 MWh/anno";
+        if (kwh < 150_000) return "50-150 MWh/anno";
+        if (kwh < 400_000) return "150-400 MWh/anno";
+        return "oltre 400 MWh/anno";
     }
 
     private List<CandidateOption> snapshotCandidates() {

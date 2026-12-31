@@ -150,6 +150,25 @@ class LlmAiAssistantTest {
     }
 
     @Test
+    void maskedPromptHidesRealIdsAndTranslatesExclusionsBack() {
+        String[] captured = new String[1];
+        LlmClient fake = (sys, usr) -> {
+            captured[0] = usr;
+            return "{\"budgetCents\":1000000,\"objective\":\"ENERGY_SAVING\","
+                    + "\"excludedOptionIds\":[\"INT-002\"],\"warnings\":[],\"reasoning\":\"ok\"}";
+        };
+        AiProviderProperties p = configured();
+        p.setAggregateOnly(true);
+        ScenarioProposal proposal = buildWithClient(fake, p).propose("risparmia energia");
+        assertTrue(captured[0].contains("ED-001"));
+        assertTrue(captured[0].contains("INT-002"));
+        assertFalse(captured[0].contains("OPT-002"));
+        assertFalse(captured[0].contains("(B1/"));
+        assertFalse(proposal.candidateOptionIds().contains("OPT-002"));
+        assertTrue(proposal.candidateOptionIds().contains("OPT-001"));
+    }
+
+    @Test
     void emptyInputShortCircuitsToRuleBased() {
         ScenarioProposal p = build("{}", configured()).propose("");
         assertEquals(ScenarioProposal.ProposalSource.RULE_BASED, p.source());

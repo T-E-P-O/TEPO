@@ -89,6 +89,26 @@ class AdminTokenFilterTest {
     }
 
     @Test
+    void aiConfigWritesAreProtected() throws Exception {
+        for (String[] call : new String[][]{
+                {"PUT", "/api/admin/ai-config"},
+                {"POST", "/api/admin/ai-config/test"}}) {
+            AdminTokenFilter filter = new AdminTokenFilter("segreto");
+            MockHttpServletRequest request = new MockHttpServletRequest(call[0], call[1]);
+            MockHttpServletResponse response = new MockHttpServletResponse();
+            MockFilterChain chain = new MockFilterChain();
+            filter.doFilter(request, response, chain);
+            assertEquals(401, response.getStatus(), call[0] + " " + call[1]);
+            assertNull(chain.getRequest());
+        }
+        AdminTokenFilter disabled = new AdminTokenFilter("");
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/admin/ai-config/test");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        disabled.doFilter(request, response, new MockFilterChain());
+        assertEquals(403, response.getStatus());
+    }
+
+    @Test
     void destructiveMethodsAreProtected() throws Exception {
         AdminTokenFilter filter = new AdminTokenFilter("segreto");
         MockHttpServletRequest request = new MockHttpServletRequest("DELETE", "/api/buildings/BLD-001");
