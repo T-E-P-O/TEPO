@@ -3,7 +3,6 @@ import type {
   AiStatus,
   AiTestResult,
   Building,
-  ImportDatasetState,
   ImportPreview,
   ImportResult,
   InterventionOption,
@@ -274,25 +273,11 @@ export function runSensitivityBudget(
 
 // Import CSV
 
-function adminHeaders(adminToken: string): Record<string, string> {
-  const headers: Record<string, string> = {};
-  if (adminToken.trim()) headers['X-Admin-Token'] = adminToken.trim();
-  return headers;
-}
-
 function importBody(content: string, adminToken: string): RequestInit {
-  return {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...adminHeaders(adminToken) },
-    body: JSON.stringify({ content })
-  };
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (adminToken.trim()) headers['X-Admin-Token'] = adminToken.trim();
+  return { method: 'POST', headers, body: JSON.stringify({ content }) };
 }
-
-export type ImportCommitOptions = {
-  name?: string;
-  provenance?: 'REAL' | 'SYNTHETIC';
-  publicationAuthorized?: boolean;
-};
 
 export function validateImport(content: string, adminToken = ''): Promise<ImportPreview> {
   return request<ImportPreview>(
@@ -302,51 +287,11 @@ export function validateImport(content: string, adminToken = ''): Promise<Import
   );
 }
 
-export function commitImport(
-  content: string,
-  adminToken = '',
-  options: ImportCommitOptions = {}
-): Promise<ImportResult> {
+export function commitImport(content: string, adminToken = ''): Promise<ImportResult> {
   return request<ImportResult>(
     `${BASE}/imports/buildings/commit`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...adminHeaders(adminToken) },
-      body: JSON.stringify({ content, ...options })
-    },
+    importBody(content, adminToken),
     { timeoutMs: 60_000, errorPrefix: 'Import fallito' }
-  );
-}
-
-// Import salvati e dataset attivo: anche la lista richiede il token,
-// nomi e date di import con dati reali non sono pubblici.
-export function fetchImportDatasets(adminToken = ''): Promise<ImportDatasetState> {
-  return request<ImportDatasetState>(
-    `${BASE}/imports/datasets`,
-    { headers: adminHeaders(adminToken) },
-    { errorPrefix: 'Errore caricamento import salvati' }
-  );
-}
-
-export function activateImportDataset(
-  id: string,
-  adminToken = ''
-): Promise<ImportDatasetState> {
-  return request<ImportDatasetState>(
-    `${BASE}/imports/datasets/${encodeURIComponent(id)}/activate`,
-    { method: 'POST', headers: adminHeaders(adminToken) },
-    { timeoutMs: 60_000, errorPrefix: 'Attivazione dataset fallita' }
-  );
-}
-
-export function deleteImportDataset(
-  id: string,
-  adminToken = ''
-): Promise<ImportDatasetState> {
-  return request<ImportDatasetState>(
-    `${BASE}/imports/datasets/${encodeURIComponent(id)}`,
-    { method: 'DELETE', headers: adminHeaders(adminToken) },
-    { timeoutMs: 60_000, errorPrefix: 'Rimozione import fallita' }
   );
 }
 

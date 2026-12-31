@@ -231,22 +231,4 @@ export type ImportResult = {
   inserted: number;
   skipped: number;
   skippedDetails?: ImportSkippedDetail[];
-  datasetId?: string | null;
-  datasetName?: string;
-  activeDatasetId?: string;
-};
-
-export type ImportDataset = {
-  id: string;
-  name: string;
-  provenance: 'REAL' | 'SYNTHETIC' | 'MIXED';
-  synthetic: boolean;
-  active: boolean;
-  createdAt: string | null;
-  buildingCount: number;
-};
-
-export type ImportDatasetState = {
-  activeDatasetId: string;
-  datasets: ImportDataset[];
 };

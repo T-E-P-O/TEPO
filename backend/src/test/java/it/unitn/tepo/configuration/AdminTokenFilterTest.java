@@ -117,27 +117,4 @@ class AdminTokenFilterTest {
         filter.doFilter(request, response, chain);
         assertEquals(401, response.getStatus());
     }
-
-    @Test
-    void importDatasetsAreProtectedIncludingReads() throws Exception {
-        for (String[] call : new String[][]{
-                {"GET", "/api/imports/datasets"},
-                {"POST", "/api/imports/datasets/abc/activate"},
-                {"POST", "/api/imports/datasets/demo/activate"},
-                {"DELETE", "/api/imports/datasets/abc"}}) {
-            AdminTokenFilter filter = new AdminTokenFilter("segreto");
-            MockHttpServletRequest request = new MockHttpServletRequest(call[0], call[1]);
-            MockHttpServletResponse response = new MockHttpServletResponse();
-            MockFilterChain chain = new MockFilterChain();
-            filter.doFilter(request, response, chain);
-            assertEquals(401, response.getStatus(), call[0] + " " + call[1]);
-            assertNull(chain.getRequest(), call[0] + " " + call[1]);
-        }
-        AdminTokenFilter filter = new AdminTokenFilter("segreto");
-        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/imports/datasets");
-        request.addHeader("X-Admin-Token", "segreto");
-        MockFilterChain chain = new MockFilterChain();
-        filter.doFilter(request, new MockHttpServletResponse(), chain);
-        assertNotNull(chain.getRequest());
-    }
 }

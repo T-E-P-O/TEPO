@@ -1,23 +1,18 @@
 package it.unitn.tepo.api;
 
 import it.unitn.tepo.application.BuildingRepository;
-import it.unitn.tepo.application.ImportDatasetService;
+import it.unitn.tepo.application.CatalogRevisionService;
+import it.unitn.tepo.application.InterventionOptionRepository;
 import it.unitn.tepo.domain.Building;
 import it.unitn.tepo.domain.DataProvenance;
-import it.unitn.tepo.domain.ImportDataset;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVRecord;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.io.IOException;
 import java.io.StringReader;
-import java.net.URI;
-import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.*;
 
 // Import CSV edifici: nessun valore malformato viene convertito; gli scarti non vengono scritti.
@@ -31,47 +26,14 @@ public class ImportController {
     );
 
     private final BuildingRepository buildingRepo;
-    private final ImportDatasetService datasetService;
+    private final InterventionOptionRepository optionRepo;
+    private final CatalogRevisionService catalogRevisionService;
 
-    public ImportController(BuildingRepository b, ImportDatasetService datasetService) {
+    public ImportController(BuildingRepository b, InterventionOptionRepository o,
+                            CatalogRevisionService catalogRevisionService) {
         this.buildingRepo = b;
-        this.datasetService = datasetService;
-    }
-
-    // Lista import salvati con stato e data, dataset demo sintetico incluso.
-    // Lettura protetta da token come le scritture: nomi e date di import con
-    // dati reali non sono pubblici. Nessun segreto nella risposta.
-    @GetMapping("/datasets")
-    public ImportDatasetService.DatasetState listDatasets() {
-        return datasetService.state();
-    }
-
-    @PostMapping("/datasets/{id}/activate")
-    public ImportDatasetService.DatasetState activateDataset(@PathVariable String id) {
-        return datasetService.activate(id);
-    }
-
-    @DeleteMapping("/datasets/{id}")
-    public ImportDatasetService.DatasetState deleteDataset(@PathVariable String id) {
-        return datasetService.delete(id);
-    }
-
-    @ExceptionHandler(NoSuchElementException.class)
-    public ResponseEntity<ProblemDetail> handleNotFound(NoSuchElementException ex) {
-        return problem(HttpStatus.NOT_FOUND, "Import salvato non trovato", ex.getMessage());
-    }
-
-    @ExceptionHandler(IllegalStateException.class)
-    public ResponseEntity<ProblemDetail> handleConflict(IllegalStateException ex) {
-        return problem(HttpStatus.CONFLICT, "Operazione bloccata", ex.getMessage());
-    }
-
-    private static ResponseEntity<ProblemDetail> problem(HttpStatus status, String title,
-                                                         String detail) {
-        ProblemDetail body = ProblemDetail.forStatusAndDetail(status, detail);
-        body.setTitle(title);
-        body.setType(URI.create("https://tepo.onrender.com/problems/" + status.value()));
-        return ResponseEntity.status(status).body(body);
+        this.optionRepo = o;
+        this.catalogRevisionService = catalogRevisionService;
     }
 
     @PostMapping("/buildings/validate")
@@ -108,35 +70,8 @@ public class ImportController {
 
     @PostMapping("/buildings/commit")
     public ResponseEntity<Map<String, Object>> commitBuildings(@RequestBody CsvPayload payload) {
-        // Provenienza dichiarata dall'operatore: mai dedotta. Dati reali
-        // solo con autorizzazione alla pubblicazione dichiarata esplicitamente.
-        DataProvenance provenance;
-        try {
-            provenance = parseProvenance(payload.provenance());
-        } catch (IllegalArgumentException ex) {
-            return ResponseEntity.badRequest().body(Map.of(
-                    "error", ex.getMessage(), "inserted", 0, "skipped", 0));
-        }
-        if (provenance == DataProvenance.REAL
-                && !Boolean.TRUE.equals(payload.publicationAuthorized())) {
-            return ResponseEntity.badRequest().body(Map.of(
-                    "error", "Dati reali: serve l'autorizzazione alla pubblicazione "
-                            + "dichiarata esplicitamente, import annullato",
-                    "inserted", 0, "skipped", 0));
-        }
-        String datasetName = payload.name() == null || payload.name().isBlank()
-                ? "Import edifici " + LocalDate.now(ZoneOffset.UTC)
-                : payload.name().trim();
-        if (datasetName.length() > 160) {
-            return ResponseEntity.badRequest().body(Map.of(
-                    "error", "Nome import troppo lungo (massimo 160 caratteri)",
-                    "inserted", 0, "skipped", 0));
-        }
-
-        int skipped = 0;
+        int inserted = 0, skipped = 0;
         List<Map<String, Object>> skippedDetails = new ArrayList<>();
-        List<Building> accepted = new ArrayList<>();
-        Set<String> seenIds = new HashSet<>();
 
         CSVParser parser;
         try {
@@ -159,22 +94,29 @@ public class ImportController {
 
         for (CSVRecord record : parser) {
             List<String> errors = validateBuildingRecord(record);
-            String id = safeGet(record, "id");
-            if (!id.isEmpty() && !seenIds.add(id)) {
-                errors = new ArrayList<>(errors);
-                errors.add("ID duplicato nel CSV");
-            }
             if (!errors.isEmpty()) {
                 skipped++;
                 skippedDetails.add(Map.of(
                         "row", record.getRecordNumber(),
-                        "id", id,
+                        "id", safeGet(record, "id"),
                         "errors", errors
                 ));
                 continue;
             }
 
-            accepted.add(new Building(
+            String id = safeGet(record, "id");
+            // L'assenza dell'ID è già verificata; il doppio check difende da corse concorrenti.
+            if (buildingRepo.existsById(id)) {
+                skipped++;
+                skippedDetails.add(Map.of(
+                        "row", record.getRecordNumber(),
+                        "id", id,
+                        "errors", List.of("ID già esistente")
+                ));
+                continue;
+            }
+
+            Building b = new Building(
                     id,
                     safeGet(record, "name"),
                     safeGet(record, "address"),
@@ -184,50 +126,22 @@ public class ImportController {
                     safeGet(record, "buildingType"),
                     requireDouble(record, "surfaceM2"),
                     null, null, null,
-                    provenance
-            ));
+                    DataProvenance.SYNTHETIC
+            );
+            buildingRepo.save(b);
+            inserted++;
         }
 
+        if (inserted > 0) {
+            catalogRevisionService.bump();
+        }
         Map<String, Object> body = new LinkedHashMap<>();
-        if (accepted.isEmpty()) {
-            body.put("inserted", 0);
-            body.put("skipped", skipped);
-            body.put("datasetId", null);
-            if (!skippedDetails.isEmpty()) {
-                body.put("skippedDetails", skippedDetails);
-            }
-            return ResponseEntity.ok(body);
-        }
-
-        ImportDataset dataset;
-        try {
-            dataset = datasetService.createAndActivate(datasetName, provenance, accepted);
-        } catch (IllegalStateException ex) {
-            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
-                    "error", ex.getMessage(), "inserted", 0, "skipped", skipped));
-        }
-        body.put("inserted", accepted.size());
+        body.put("inserted", inserted);
         body.put("skipped", skipped);
-        body.put("datasetId", dataset.getId());
-        body.put("datasetName", dataset.getName());
-        body.put("activeDatasetId", dataset.getId());
         if (!skippedDetails.isEmpty()) {
             body.put("skippedDetails", skippedDetails);
         }
         return ResponseEntity.ok(body);
-    }
-
-    private static DataProvenance parseProvenance(String value) {
-        if (value == null || value.isBlank()) {
-            // Compatibilità con i client precedenti: erano dichiarati sintetici.
-            return DataProvenance.SYNTHETIC;
-        }
-        return switch (value.trim().toUpperCase(Locale.ROOT)) {
-            case "REAL" -> DataProvenance.REAL;
-            case "SYNTHETIC" -> DataProvenance.SYNTHETIC;
-            default -> throw new IllegalArgumentException(
-                    "Provenienza non valida: usare REAL o SYNTHETIC");
-        };
     }
 
     // Funzioni di supporto
@@ -313,12 +227,7 @@ public class ImportController {
         }
     }
 
-    public record CsvPayload(String content, String name, String provenance,
-                             Boolean publicationAuthorized) {
-        public CsvPayload(String content) {
-            this(content, null, null, null);
-        }
-    }
+    public record CsvPayload(String content) {}
     public record ImportRow(int rowNumber, String id, List<String> errors) {}
     public record ImportPreview(int valid, int invalid, List<ImportRow> rows) {}
 }
