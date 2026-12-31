@@ -80,7 +80,9 @@ const PAYLOAD = {
   incompatibilities: [],
   prerequisites: [],
   maxNumber: null,
-  maxNumberOptionIds: []
+  maxNumberOptionIds: [],
+  includeOptionIds: [],
+  excludeOptionIds: []
 };
 
 const RESULT = {

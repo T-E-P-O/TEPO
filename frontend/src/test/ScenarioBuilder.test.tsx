@@ -297,7 +297,9 @@ describe('ScenarioBuilder', () => {
       incompatibilities: [['OPT-001', 'OPT-021']],
       prerequisites: [['OPT-014', 'OPT-013']],
       maxNumber: null,
-      maxNumberOptionIds: []
+      maxNumberOptionIds: [],
+      includeOptionIds: [],
+      excludeOptionIds: []
     });
     expect(body.candidateOptionIds).toEqual([
       'OPT-001',
@@ -319,6 +321,27 @@ describe('ScenarioBuilder', () => {
       RESULT
     );
     expect(await screen.findByText('Ottimizzazione completata')).toBeInTheDocument();
+  });
+
+  it('invia include/exclude scelti nel ledger e li rimuove deselezionando', async () => {
+    const fetchMock = stubApi();
+    await renderReady();
+
+    await userEvent.selectOptions(screen.getByLabelText('Vincolo per LED scuola 1'), 'include');
+    await userEvent.selectOptions(screen.getByLabelText('Vincolo per FV scuola 1'), 'exclude');
+    // Deselezionare un candidato rimuove il suo vincolo.
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Seleziona FV scuola 1' }));
+    expect(screen.getByLabelText('Vincolo per FV scuola 1')).toHaveValue('');
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Seleziona FV scuola 1' }));
+    await userEvent.selectOptions(screen.getByLabelText('Vincolo per FV scuola 1'), 'exclude');
+
+    await userEvent.click(optimizeButton());
+    await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith('/result'));
+    const call = fetchMock.mock.calls.find(([input]) =>
+      String(input).includes('/api/scenarios/SCN-DEMO/optimize'));
+    const body = JSON.parse(String(call?.[1]?.body)) as Record<string, unknown>;
+    expect(body.includeOptionIds).toEqual(['OPT-001']);
+    expect(body.excludeOptionIds).toEqual(['OPT-021']);
   });
 
   it('mostra lo stato di caricamento durante l’ottimizzazione', async () => {

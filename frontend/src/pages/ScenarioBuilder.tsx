@@ -70,6 +70,8 @@ export default function ScenarioBuilder() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [aiExcludedIds, setAiExcludedIds] = useState<string[]>([]);
+  const [included, setIncluded] = useState<Set<string>>(() => new Set());
+  const [excluded, setExcluded] = useState<Set<string>>(() => new Set());
   const [aiApplied, setAiApplied] = useState(false);
 
   const initializedRef = useRef(false);
@@ -86,6 +88,8 @@ export default function ScenarioBuilder() {
     setBudgetEur(stored.payload.budgetCents / 100);
     setObjective(stored.payload.objective);
     setSelected(new Set(stored.payload.candidateOptionIds));
+    setIncluded(new Set(stored.payload.includeOptionIds ?? []));
+    setExcluded(new Set(stored.payload.excludeOptionIds ?? []));
     setMaxNumber(stored.payload.maxNumber ?? '');
     setSlot(from === 'A' ? 'B' : 'A');
   }, []);
@@ -133,10 +137,21 @@ export default function ScenarioBuilder() {
   const toggle = (id: string) => {
     setSelected((current) => {
       const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
+      if (next.has(id)) {
+        next.delete(id);
+        // Senza candidatura il vincolo include/exclude non ha senso: si rimuove.
+        setIncluded((s) => { const n = new Set(s); n.delete(id); return n; });
+        setExcluded((s) => { const n = new Set(s); n.delete(id); return n; });
+      } else next.add(id);
       return next;
     });
+  };
+
+  // RF-07: vincolo per intervento; include ed exclude si escludono a vicenda.
+  const setConstraint = (id: string, value: '' | 'include' | 'exclude') => {
+    setIncluded((s) => { const n = new Set(s); if (value === 'include') n.add(id); else n.delete(id); return n; });
+    setExcluded((s) => { const n = new Set(s); if (value === 'exclude') n.add(id); else n.delete(id); return n; });
+    if (value !== '') setSelected((s) => new Set(s).add(id));
   };
 
   const toggleAllVisible = () => {
@@ -152,6 +167,8 @@ export default function ScenarioBuilder() {
     const available = new Set(options.map((option) => option.id));
     const ids = DEMO_CANDIDATE_IDS.filter((id) => available.has(id));
     setSelected(new Set(ids.length > 0 ? ids : options.map((option) => option.id)));
+    setIncluded(new Set());
+    setExcluded(new Set());
     setBudgetEur(DEFAULT_BUDGET_EUR);
     setObjective('ENERGY_SAVING');
     setError(null);
@@ -166,6 +183,8 @@ export default function ScenarioBuilder() {
     setBudgetEur(Math.max(0, Math.round(proposal.budgetCents / 100)));
     setObjective(proposal.objective);
     setSelected(new Set(proposal.candidateOptionIds));
+    setIncluded(new Set());
+    setExcluded(new Set());
     setAiApplied(true);
     setError(null);
   };
@@ -193,7 +212,9 @@ export default function ScenarioBuilder() {
         incompatibilities: DEMO_INCOMPATIBILITIES,
         prerequisites: DEMO_PREREQUISITES,
         maxNumber: maxNumber === '' ? null : Number(maxNumber),
-        maxNumberOptionIds: maxNumber === '' ? [] : Array.from(selected)
+        maxNumberOptionIds: maxNumber === '' ? [] : Array.from(selected),
+        includeOptionIds: Array.from(included).filter((id) => selected.has(id)),
+        excludeOptionIds: Array.from(excluded).filter((id) => selected.has(id))
       };
 
       const result = await optimizeScenario(SCENARIO_ID, payload);
@@ -346,6 +367,9 @@ export default function ScenarioBuilder() {
             filtered={filtered}
             optionsCount={options.length}
             selected={selected}
+            included={included}
+            excluded={excluded}
+            onConstraintChange={setConstraint}
             query={query}
             objective={objective}
             aiExcludedIds={aiExcludedIds}

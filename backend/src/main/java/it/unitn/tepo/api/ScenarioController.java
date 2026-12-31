@@ -64,14 +64,14 @@ public class ScenarioController {
         Set<String> candidates = new HashSet<>(request.candidateOptionIds());
         Set<String> included = validatedIds(request.includeOptionIds(), "includeOptionIds", candidates);
         Set<String> excluded = validatedIds(request.excludeOptionIds(), "excludeOptionIds", candidates);
-        for (String id : included) {
-            if (excluded.contains(id)) {
+        for (String optionId : included) {
+            if (excluded.contains(optionId)) {
                 throw new IllegalArgumentException(
-                        "includeOptionIds ed excludeOptionIds non possono contenere lo stesso intervento: " + id);
+                        "includeOptionIds ed excludeOptionIds non possono contenere lo stesso intervento: " + optionId);
             }
         }
-        included.forEach(id -> constraints.add(new ScenarioConstraint.IncludeConstraint(id)));
-        excluded.forEach(id -> constraints.add(new ScenarioConstraint.ExcludeConstraint(id)));
+        included.forEach(optionId -> constraints.add(new ScenarioConstraint.IncludeConstraint(optionId)));
+        excluded.forEach(optionId -> constraints.add(new ScenarioConstraint.ExcludeConstraint(optionId)));
 
         OptimizationResult result = optimizationService.optimize(
                 id,
