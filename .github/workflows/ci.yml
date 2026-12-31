@@ -26,7 +26,7 @@ jobs:
           cd backend
           mvn -B clean test
 
-      - name: Export OpenAPI spec (oas3.yaml)
+      - name: Export OpenAPI runtime per confronto con oas3.yaml (#30)
         run: |
           cd backend
           mvn -B test -Dtest=OpenApiSpecExportTest -Dtepo.export.oas3=true
