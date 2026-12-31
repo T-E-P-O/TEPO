@@ -243,4 +243,16 @@ describe('MapPage', () => {
     expect(small.left).toBeGreaterThanOrEqual(8);
     expect(small.top).toBeLessThanOrEqual(572);
   });
+
+  it('selettore livello: senza chiave Google è disabilitato, OpenStreetMap attivo', async () => {
+    stubCatalog();
+    render(<MemoryRouter><ToastProvider><MapPage /></ToastProvider></MemoryRouter>);
+    await screen.findByRole('toolbar', { name: /Filtri di stato/i });
+    const layer = screen.getByRole('group', { name: /Livello base/i });
+    expect(within(layer).getByRole('button', { name: 'OpenStreetMap' })).toHaveAttribute('aria-pressed', 'true');
+    const google = within(layer).getByRole('button', { name: 'Google Maps' });
+    expect(google).toBeDisabled();
+    expect(google).toHaveAttribute('title', expect.stringContaining('VITE_GOOGLE_MAPS_API_KEY'));
+    expect(screen.getByTestId('tile-layer')).toBeInTheDocument();
+  });
 });
