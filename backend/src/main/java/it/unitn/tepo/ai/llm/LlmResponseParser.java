@@ -9,7 +9,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
-// Converte il JSON dell'LLM in LlmRawProposal, gestendo blocchi markdown e JSON malformato.
+// Converte la risposta dell'LLM in strutture validate. Accetta JSON dentro
+// blocchi markdown o circondato da testo: estrae il primo oggetto bilanciato
+// e tollera virgole finali. Se non c'è JSON utilizzabile, solleva un errore
+// con messaggio semplice: il dettaglio tecnico resta nei log del chiamante.
 @Component
 public class LlmResponseParser {
 
@@ -20,17 +23,53 @@ public class LlmResponseParser {
     }
 
     public LlmRawProposal parse(String rawText) {
-        if (rawText == null || rawText.isBlank()) {
+        return parseAs(rawText, LlmRawProposal.class);
+    }
+
+    public <T> T parseAs(String rawText, Class<T> type) {
+        String json = extractJsonObject(rawText);
+        if (json == null) {
             throw new LlmClientException(LlmClientException.Kind.MALFORMED_RESPONSE,
-                    "Risposta LLM vuota");
+                    "La risposta del provider non era utilizzabile");
         }
-        String cleaned = stripCodeFences(rawText.strip());
         try {
-            return objectMapper.readValue(cleaned, LlmRawProposal.class);
-        } catch (JsonProcessingException ex) {
-            throw new LlmClientException(LlmClientException.Kind.MALFORMED_RESPONSE,
-                    "Risposta LLM non è JSON valido", ex);
+            return objectMapper.readValue(json, type);
+        } catch (JsonProcessingException first) {
+            // Ultimo tentativo locale: virgole finali prima di } o ].
+            String repaired = json.replaceAll(",\\s*([}\\]])", "$1");
+            try {
+                return objectMapper.readValue(repaired, type);
+            } catch (JsonProcessingException ex) {
+                throw new LlmClientException(LlmClientException.Kind.MALFORMED_RESPONSE,
+                        "La risposta del provider non era utilizzabile", ex);
+            }
         }
+    }
+
+    // Primo oggetto JSON bilanciato nel testo, rispettando stringhe ed escape.
+    static String extractJsonObject(String rawText) {
+        if (rawText == null || rawText.isBlank()) return null;
+        int start = rawText.indexOf('{');
+        if (start < 0) return null;
+        int depth = 0;
+        boolean inString = false;
+        boolean escaped = false;
+        for (int i = start; i < rawText.length(); i++) {
+            char c = rawText.charAt(i);
+            if (inString) {
+                if (escaped) escaped = false;
+                else if (c == '\\') escaped = true;
+                else if (c == '"') inString = false;
+                continue;
+            }
+            if (c == '"') inString = true;
+            else if (c == '{') depth++;
+            else if (c == '}') {
+                depth--;
+                if (depth == 0) return rawText.substring(start, i + 1);
+            }
+        }
+        return null;
     }
 
     // Estrae l'enum Objective, restituendo null se assente o non riconosciuto.
@@ -51,15 +90,5 @@ public class LlmResponseParser {
             if (id != null && validIds.contains(id)) out.add(id);
         }
         return out;
-    }
-
-    private String stripCodeFences(String s) {
-        if (s.startsWith("```")) {
-            int firstNl = s.indexOf('\n');
-            if (firstNl > 0) s = s.substring(firstNl + 1);
-            if (s.endsWith("```")) s = s.substring(0, s.length() - 3);
-            return s.strip();
-        }
-        return s;
     }
 }

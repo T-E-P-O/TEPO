@@ -1,5 +1,6 @@
 import type {
   AiConfigPayload,
+  AiExplanation,
   AiStatus,
   AiTestResult,
   Building,
@@ -236,6 +237,37 @@ export function testAiConfig(payload: AiConfigPayload, adminToken: string): Prom
     adminJsonBody('POST', payload, adminToken),
     { timeoutMs: 20_000, errorPrefix: 'Verifica connessione fallita' }
   );
+}
+
+export function activateAiConfig(provider: string, adminToken: string): Promise<AiStatus> {
+  return request<AiStatus>(
+    `${BASE}/admin/ai-config/${encodeURIComponent(provider)}/activate`,
+    adminJsonBody('POST', {}, adminToken),
+    { errorPrefix: 'Attivazione provider AI fallita' }
+  );
+}
+
+export function removeAiConfig(provider: string, adminToken: string): Promise<AiStatus> {
+  return request<AiStatus>(`${BASE}/admin/ai-config/${encodeURIComponent(provider)}`, {
+    method: 'DELETE',
+    headers: adminToken.trim() ? { 'X-Admin-Token': adminToken.trim() } : {}
+  }, {
+    errorPrefix: 'Rimozione configurazione AI fallita'
+  });
+}
+
+export function explainWithAi(runId: string, question: string): Promise<AiExplanation> {
+  return request<AiExplanation>(
+    `${BASE}/ai/explain`,
+    jsonBody({ runId, question }),
+    { timeoutMs: 45_000, errorPrefix: 'Errore spiegazione risultato' }
+  );
+}
+
+export function fetchRuns(): Promise<OptimizationRun[]> {
+  return request<OptimizationRun[]>(`${BASE}/runs`, {}, {
+    errorPrefix: 'Errore caricamento risultati'
+  });
 }
 
 export function proposeWithAi(text: string): Promise<ScenarioProposalDto> {
