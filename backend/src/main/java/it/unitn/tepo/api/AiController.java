@@ -2,6 +2,7 @@ package it.unitn.tepo.api;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import it.unitn.tepo.ai.AiAssistant;
+import it.unitn.tepo.ai.AiChatService;
 import it.unitn.tepo.ai.ResultExplainer;
 import it.unitn.tepo.ai.ScenarioProposal;
 import it.unitn.tepo.ai.llm.AiConfigService;
@@ -19,14 +20,17 @@ import java.util.List;
 public class AiController {
 
     private final AiAssistant assistant;
+    private final AiChatService chatService;
     private final ResultExplainer explainer;
     private final AiConfigService configService;
     private final boolean adminWriteEnabled;
 
-    public AiController(AiAssistant assistant, ResultExplainer explainer,
+    public AiController(AiAssistant assistant, AiChatService chatService,
+                        ResultExplainer explainer,
                         AiConfigService configService,
                         @Value("${tepo.admin.token:}") String adminToken) {
         this.assistant = assistant;
+        this.chatService = chatService;
         this.explainer = explainer;
         this.configService = configService;
         this.adminWriteEnabled = adminToken != null && !adminToken.isBlank();
@@ -36,6 +40,14 @@ public class AiController {
     @PostMapping("/propose")
     public ScenarioProposal propose(@Valid @RequestBody AiProposalRequest request) {
         return assistant.propose(request.text());
+    }
+
+    // Chat assistente: instrada per intento (saluto/generale, parametri,
+    // spiegazione da snapshot, rifiuto trabocchetto). Nessuna scheda
+    // proposta per saluti e domande non parametriche.
+    @PostMapping("/chat")
+    public AiChatService.ChatAnswer chat(@Valid @RequestBody AiChatRequest request) {
+        return chatService.chat(request.text(), request.runId());
     }
 
     // Spiega un risultato già calcolato citando solo lo snapshot del run.
@@ -88,6 +100,15 @@ public class AiController {
             @NotBlank(message = "Il testo della richiesta non può essere vuoto")
             @Size(max = 2000, message = "Il testo non può superare 2000 caratteri")
             String text
+    ) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = false)
+    public record AiChatRequest(
+            @NotBlank(message = "Il messaggio non può essere vuoto")
+            @Size(max = 2000, message = "Il messaggio non può superare 2000 caratteri")
+            String text,
+            @Size(max = 128, message = "Identificativo risultato non valido")
+            String runId
     ) {}
 
     @JsonIgnoreProperties(ignoreUnknown = false)

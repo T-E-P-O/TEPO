@@ -2,6 +2,7 @@ package it.unitn.tepo.api;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import it.unitn.tepo.ai.AiAssistant;
+import it.unitn.tepo.ai.AiChatService;
 import it.unitn.tepo.ai.ResultExplainer;
 import it.unitn.tepo.ai.llm.AiConfigService;
 import it.unitn.tepo.ai.llm.LlmClient;
@@ -33,7 +34,8 @@ class AiControllerTest {
                         "https://openrouter.ai/api/v1", "openai/gpt-4o-mini",
                         true, "1234", true, true, java.time.Instant.now())));
         AiController controller = new AiController(
-                Mockito.mock(AiAssistant.class), Mockito.mock(ResultExplainer.class),
+                Mockito.mock(AiAssistant.class), Mockito.mock(AiChatService.class),
+                Mockito.mock(ResultExplainer.class),
                 service, "token-finto");
 
         String json = new ObjectMapper().writeValueAsString(controller.status());
@@ -65,7 +67,8 @@ class AiControllerTest {
             }
         };
         AiController statusController = new AiController(
-                Mockito.mock(AiAssistant.class), Mockito.mock(ResultExplainer.class),
+                Mockito.mock(AiAssistant.class), Mockito.mock(AiChatService.class),
+                Mockito.mock(ResultExplainer.class),
                 service, "token-finto");
         AiAdminController admin = new AiAdminController(service, failing, statusController);
 

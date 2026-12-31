@@ -31,6 +31,7 @@ class SpaForwardControllerTest {
             "/map", "/mappa", "/buildings", "/edifici", "/interventions", "/interventi",
             "/scenario", "/result", "/risultato", "/compare", "/confronto",
             "/sensitivity", "/sensibilita", "/import", "/ai-settings",
+            "/assistente-ai", "/ai-assistant",
             "/buildings/BLD-001", "/ai-settings/dettaglio"
     })
     void forwardsSpaRoutesToIndexHtml(String route) throws Exception {
