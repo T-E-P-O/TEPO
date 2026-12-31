@@ -36,6 +36,9 @@ tepo:
     lexicographic-timeout-seconds: ${TEPO_SOLVER_LEX_TIMEOUT:1}
   ai:
     enabled: ${TEPO_AI_ENABLED:false}
+    provider: ${LLM_PROVIDER:}
+    master-key: ${TEPO_AI_MASTER_KEY:}
+    aggregate-only: ${TEPO_AI_AGGREGATE_ONLY:true}
     endpoint: ${LLM_API_ENDPOINT:https://api.openai.com/v1/chat/completions}
     model: ${LLM_MODEL:gpt-4o-mini}
     api-key: ${LLM_API_KEY:}
