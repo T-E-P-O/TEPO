@@ -26,7 +26,8 @@ const routeIcons: Record<string, IconName> = {
   '/buildings': 'building',
   '/interventions': 'layers',
   '/map': 'map',
-  '/import': 'import'
+  '/import': 'import',
+  '/ai-settings': 'memo'
 };
 
 type CommandPaletteProps = {

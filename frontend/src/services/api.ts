@@ -1,5 +1,7 @@
 import type {
+  AiConfigPayload,
   AiStatus,
+  AiTestResult,
   Building,
   ImportPreview,
   ImportResult,
@@ -149,6 +151,26 @@ export function fetchAiStatus(): Promise<AiStatus> {
   return request<AiStatus>(`${BASE}/ai/status`, {}, {
     errorPrefix: 'Errore stato assistente AI'
   });
+}
+
+function adminJsonBody(method: string, body: unknown, adminToken: string): RequestInit {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (adminToken.trim()) headers['X-Admin-Token'] = adminToken.trim();
+  return { method, headers, body: JSON.stringify(body) };
+}
+
+export function saveAiConfig(payload: AiConfigPayload, adminToken: string): Promise<AiStatus> {
+  return request<AiStatus>(`${BASE}/admin/ai-config`, adminJsonBody('PUT', payload, adminToken), {
+    errorPrefix: 'Salvataggio impostazioni AI fallito'
+  });
+}
+
+export function testAiConfig(payload: AiConfigPayload, adminToken: string): Promise<AiTestResult> {
+  return request<AiTestResult>(
+    `${BASE}/admin/ai-config/test`,
+    adminJsonBody('POST', payload, adminToken),
+    { timeoutMs: 20_000, errorPrefix: 'Verifica connessione fallita' }
+  );
 }
 
 export function proposeWithAi(text: string): Promise<ScenarioProposalDto> {
