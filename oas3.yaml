@@ -742,6 +742,11 @@ components:
           type: string
         explanationsJson:
           type: string
+        candidatesJson:
+          type: string
+        catalogRevision:
+          type: integer
+          format: int64
         createdAt:
           type: string
           format: date-time

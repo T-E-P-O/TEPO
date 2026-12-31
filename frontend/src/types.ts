@@ -120,6 +120,8 @@ export type OptimizationRun = {
   selectedOptionsJson: string;
   excludedOptionsJson: string;
   explanationsJson: string;
+  candidatesJson: string;
+  catalogRevision: number;
   createdAt: string;
 };
 
