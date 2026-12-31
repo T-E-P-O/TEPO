@@ -16,6 +16,9 @@
 
 .map-canvas {
   position: relative;
+  /* Contiene gli z-index interni di Leaflet (fino a 1000): senza, i pannelli
+     della mappa coprono overlay e comandi rapidi (Ctrl+K) fuori dalla mappa. */
+  isolation: isolate;
   height: 560px;
   min-height: 480px;
   width: 100%;
