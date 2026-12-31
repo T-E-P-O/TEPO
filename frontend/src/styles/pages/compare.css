@@ -167,19 +167,171 @@
   }
 }
 
-/* Stampa */
+/* Stampa / PDF del confronto: formato, margini, intestazione e regole
+   comuni sono in styles/print.css; qui pagina nominata e layout A/B. */
+
+@page tepo-confronto {
+  @bottom-left {
+    content: "TEPO — Confronto scenari";
+  }
+}
 
 @media print {
-  .page .page-head__actions {
-    display: none !important;
+  .compare-page,
+  .main__inner:has(> .compare-page) .provenance {
+    page: tepo-confronto;
   }
 
-  .compare-hinge {
+  /* KPI delta: cinque in una riga, etichette e unità in testo pieno. */
+  .compare-page .stat-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .compare-page .stat {
+    padding: 7px 8px;
+    border-bottom: 0;
+  }
+
+  .compare-page .stat:last-child {
+    border-right: 0;
+  }
+
+  .compare-page .stat__label {
+    font-size: 8.5px;
+    line-height: 1.3;
+  }
+
+  .compare-page .stat__value {
+    font-size: 13px;
+  }
+
+  .compare-page .stat__hint {
+    font-size: 8.5px;
+  }
+
+  /* A, colonna dei delta e B affiancati come a schermo, in bianco e nero:
+     il segno e le etichette portano il significato, non il colore. */
+  .compare-page .compare-hinge {
+    grid-template-columns: minmax(0, 1fr) minmax(150px, 0.72fr) minmax(0, 1fr);
+    background: #ffffff;
+    border-color: #9a9a9a;
     break-inside: avoid;
   }
 
-  .compare-hinge__side,
-  .compare-hinge__spine {
-    break-inside: avoid;
+  .compare-page .compare-hinge__side {
+    padding: 10px;
+  }
+
+  .compare-page .compare-hinge__side--a {
+    border-right: 1px solid #9a9a9a;
+    border-bottom: 0;
+  }
+
+  .compare-page .compare-hinge__side--b {
+    border-left: 1px solid #9a9a9a;
+    border-top: 0;
+  }
+
+  .compare-page .compare-hinge__tag {
+    width: 26px;
+    height: 26px;
+    font-size: 14px;
+    color: #ffffff;
+    background: #17191c;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .compare-page .compare-hinge__name {
+    font-size: 14px;
+    color: #17191c;
+  }
+
+  .compare-page .compare-hinge__meta {
+    color: #4c525a;
+  }
+
+  .compare-page .compare-hinge__facts {
+    gap: 4px 10px;
+    font-size: 10px;
+  }
+
+  .compare-page .compare-hinge__facts dt {
+    color: #4c525a;
+  }
+
+  .compare-page .compare-hinge__facts dd {
+    color: #17191c;
+  }
+
+  .compare-page .compare-hinge__spine {
+    padding: 10px 8px;
+    background: #ffffff;
+  }
+
+  .compare-page .compare-hinge__spine-title {
+    color: #33383e;
+  }
+
+  .compare-page .compare-spine {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .compare-page .compare-spine__row {
+    padding: 5px 0;
+    border: 0;
+    border-bottom: 1px solid #c4c4c4;
+    background: #ffffff;
+  }
+
+  .compare-page .compare-spine__row:last-child {
+    border-bottom: 0;
+  }
+
+  .compare-page .compare-spine__label {
+    color: #4c525a;
+  }
+
+  .compare-page .compare-spine__delta,
+  .compare-page .compare-spine__delta.is-up,
+  .compare-page .compare-spine__delta.is-down,
+  .compare-page .compare-spine__delta.is-zero {
+    font-size: 11px;
+    font-weight: 600;
+    color: #17191c;
+  }
+
+  /* Aggiunti/rimossi affiancati, tabelle compatte leggibili in A4. */
+  .compare-page .grid--2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    align-items: start;
+  }
+
+  .compare-page .table {
+    font-size: 9.5px;
+  }
+
+  .compare-page .grid--2 .table {
+    table-layout: fixed;
+    font-size: 9px;
+  }
+
+  .compare-page .grid--2 .table th:nth-child(1) {
+    width: 48px;
+  }
+
+  .compare-page .grid--2 .table th:nth-child(2) {
+    width: 64px;
+  }
+
+  .compare-page .grid--2 .table th:nth-child(4) {
+    width: 60px;
+  }
+
+  .compare-page .table thead th,
+  .compare-page .table tbody td {
+    padding: 4px 5px;
   }
 }

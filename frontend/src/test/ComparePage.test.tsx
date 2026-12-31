@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, cleanup } from '@testing-library/react';
+import { render, screen, waitFor, cleanup, fireEvent } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 import ComparePage from '../pages/ComparePage';
 
@@ -93,5 +93,46 @@ describe('ComparePage', () => {
 
     // Almeno due tabelle (metriche + differenze)
     expect(screen.getAllByRole('table').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('stampa il confronto con intestazione TEPO, nota browser e delta etichettati', async () => {
+    const printSpy = vi.spyOn(window, 'print').mockImplementation(() => undefined);
+    sessionStorage.setItem('tepo:scenarioA', JSON.stringify({
+      id: 'A',
+      name: 'Scenario A',
+      payload: fakePayload(50000000),
+      result: fakeResult(50000000, ['OPT-001']),
+      createdAt: '2026-10-09T10:00:00Z'
+    }));
+    sessionStorage.setItem('tepo:scenarioB', JSON.stringify({
+      id: 'B',
+      name: 'Scenario B',
+      payload: fakePayload(100000000),
+      result: fakeResult(99800000, ['OPT-001', 'OPT-003']),
+      createdAt: '2026-10-09T10:05:00Z'
+    }));
+
+    renderWithRouter(<ComparePage />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: /Confronto scenari/i })).toBeInTheDocument();
+    });
+
+    // Intestazione di stampa: logo vero, documento, scenari e data.
+    const printHead = document.querySelector('.print-head');
+    expect(printHead).not.toBeNull();
+    expect(printHead?.querySelector('img')).toHaveAttribute('src', '/logo/logo-mark-128.png');
+    expect(printHead).toHaveTextContent('TEPO');
+    expect(printHead).toHaveTextContent('Confronto scenari');
+    expect(printHead).toHaveTextContent('Delta calcolati come B − A');
+    // Nota a schermo sulle intestazioni aggiunte dal browser.
+    expect(screen.getByText(/Intestazioni e piè di pagina/)).toBeInTheDocument();
+    // Delta con etichette in testo pieno e colonna dedicata nella tabella.
+    expect(screen.getByText('Delta investimento (B − A)')).toBeInTheDocument();
+    expect(screen.getByText('Delta risparmio energetico (B − A)')).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Delta (B − A)' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Stampa / PDF' }));
+    expect(printSpy).toHaveBeenCalledTimes(1);
   });
 });
