@@ -36,7 +36,13 @@ import { fetchBuildings, fetchInterventions, fetchInterventionTypes } from '../s
 import { ContextMenu, MenuButton, openOnContextMenu } from '../components/ui/ContextMenu';
 import type { ContextMenuState } from '../components/ui/ContextMenu';
 import { useContextActions } from '../hooks/useContextActions';
-import { loadScenarioDraft } from '../services/scenarioStore';
+import {
+  addDraftCandidates,
+  loadScenarioDraft,
+  saveScenarioDraft,
+  setDraftConstraint
+} from '../services/scenarioStore';
+import { useToast } from '../components/ui/Toast';
 import type { OptimizationResult } from '../types';
 import '../styles/pages/interventions.css';
 
@@ -149,6 +155,39 @@ export default function InterventionsPage() {
   const [buildingFilter, setBuildingFilter] = useState(searchParams.get('building') ?? '');
   const [menu, setMenu] = useState<ContextMenuState | null>(null);
   const { interventionItems } = useContextActions();
+  const toast = useToast();
+  const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
+  const toggleChecked = (id: string) =>
+    setChecked((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const applyToChecked = (action: 'candidates' | 'include' | 'exclude') => {
+    const ids = Array.from(checked);
+    if (ids.length === 0) return;
+    const before = loadScenarioDraft();
+    if (action === 'candidates') addDraftCandidates(ids);
+    else ids.forEach((id) => setDraftConstraint(id, action));
+    setChecked(new Set());
+    toast.push({
+      kind: 'ok',
+      title:
+        action === 'candidates'
+          ? `${ids.length} interventi aggiunti ai candidati`
+          : action === 'include'
+            ? `${ids.length} inclusioni forzate`
+            : `${ids.length} interventi esclusi`,
+      action: {
+        label: 'Annulla',
+        onClick: () =>
+          saveScenarioDraft(
+            before ?? { candidateOptionIds: [], includeOptionIds: [], excludeOptionIds: [] }
+          )
+      }
+    });
+  };
   const draft = loadScenarioDraft();
 
   useEffect(() => {
@@ -474,6 +513,9 @@ export default function InterventionsPage() {
                 <caption>Interventi candidati del catalogo demo</caption>
                 <thead>
                   <tr>
+                    <th scope="col" className="table__check">
+                      <span className="sr-only">Seleziona per azioni di gruppo</span>
+                    </th>
                     <SortableTh<InterventionRow> label="ID" sortKey="id" sorting={sorting} />
                     <SortableTh<InterventionRow>
                       label="Edificio"
@@ -531,6 +573,14 @@ export default function InterventionsPage() {
                         })
                       )}
                     >
+                      <td className="table__check">
+                        <input
+                          type="checkbox"
+                          checked={checked.has(row.id)}
+                          onChange={() => toggleChecked(row.id)}
+                          aria-label={`Seleziona ${row.name} per azioni di gruppo`}
+                        />
+                      </td>
                       <td className="mono">{row.id}</td>
                       <td className="cell-muted">{row.buildingName}</td>
                       <td>
@@ -583,6 +633,25 @@ export default function InterventionsPage() {
           )
         )}
       </Panel>
+      {checked.size > 0 && (
+        <div className="selection-toolbar" role="toolbar" aria-label="Azioni sugli interventi selezionati">
+          <span className="selection-toolbar__count" aria-live="polite">
+            {checked.size} selezionati
+          </span>
+          <button type="button" className="btn btn--sm" onClick={() => applyToChecked('candidates')}>
+            Aggiungi ai candidati
+          </button>
+          <button type="button" className="btn btn--sm" onClick={() => applyToChecked('include')}>
+            Forza inclusione
+          </button>
+          <button type="button" className="btn btn--sm" onClick={() => applyToChecked('exclude')}>
+            Escludi
+          </button>
+          <button type="button" className="btn btn--sm" onClick={() => setChecked(new Set())}>
+            Deseleziona
+          </button>
+        </div>
+      )}
       <ContextMenu state={menu} onClose={() => setMenu(null)} />
     </div>
   );

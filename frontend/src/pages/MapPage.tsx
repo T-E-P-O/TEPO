@@ -80,6 +80,8 @@ export default function MapPage() {
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(searchParams.get('building'));
   const [menu, setMenu] = useState<ContextMenuState | null>(null);
+  const [stateFilter, setStateFilter] = useState<BuildingState | 'all'>('all');
+  const [legendOpen, setLegendOpen] = useState(false);
   const { buildingItems } = useContextActions();
   const listRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
 
@@ -220,7 +222,7 @@ export default function MapPage() {
         subtitle="Planimetria tecnica degli edifici del dataset demo. La dimensione del marcatore rappresenta l'investimento; colore, contorno e chip testuali descrivono lo stato rispetto all'ultimo risultato in sessione."
         actions={
           <Badge tone="info" dot>
-            Registro: {registerLabel(theme)}
+            Tema: {registerLabel(theme)}
           </Badge>
         }
       />
@@ -265,7 +267,9 @@ export default function MapPage() {
                       maxZoom={19}
                     />
                     <MapController selectedBuilding={selectedRow?.building ?? null} />
-                    {rows.map((row) => {
+                    {rows
+                      .filter((row) => stateFilter === 'all' || row.state === stateFilter)
+                      .map((row) => {
                       const stroke = STATE_STROKE[row.state][theme];
                       const path = STATE_PATH[row.state];
                       return (
@@ -331,6 +335,53 @@ export default function MapPage() {
                       );
                     })}
                   </MapContainer>
+                )}
+                {!buildingsQuery.loading && rows.length > 0 && (
+                  <div className="map-toolbar" role="toolbar" aria-label="Filtri e legenda della mappa">
+                    <span className="map-toolbar__label">
+                      <Icon name="filter" size={13} /> Stato
+                    </span>
+                    <button
+                      type="button"
+                      className="map-toolbar__btn"
+                      aria-pressed={stateFilter === 'all'}
+                      onClick={() => setStateFilter('all')}
+                    >
+                      Tutti
+                    </button>
+                    {STATE_ORDER.map((state) => (
+                      <button
+                        key={state}
+                        type="button"
+                        className="map-toolbar__btn"
+                        aria-pressed={stateFilter === state}
+                        onClick={() => setStateFilter(state)}
+                      >
+                        {STATE_META[state].label}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      className="map-toolbar__btn"
+                      aria-expanded={legendOpen}
+                      onClick={() => setLegendOpen((value) => !value)}
+                    >
+                      <Icon name="layers" size={13} /> Legenda
+                    </button>
+                    {legendOpen && (
+                      <ul className="map-toolbar__legend" aria-label="Legenda degli stati">
+                        {STATE_ORDER.map((state) => (
+                          <li key={state}>
+                            <span
+                              className={`map-legend__swatch map-legend__swatch--${state}`}
+                              aria-hidden="true"
+                            />
+                            {STATE_META[state].label} · {STATE_LEGEND[state]}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
                 )}
               </div>
             </Panel>

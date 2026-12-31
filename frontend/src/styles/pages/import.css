@@ -147,3 +147,38 @@
     border-bottom: 0;
   }
 }
+
+/* Linea di progresso collegata tra gli step e drag con sollevamento. */
+.import-stepper__item {
+  position: relative;
+}
+
+.import-stepper__item::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  height: 2px;
+  width: 0;
+  background: var(--accent);
+  transition: width var(--dur-3) var(--ease);
+}
+
+.import-stepper__item.is-done::after {
+  width: 100%;
+  background: var(--ok);
+}
+
+.import-stepper__item.is-current::after {
+  width: 50%;
+}
+
+.import-drop {
+  transition: border-color var(--dur-2) var(--ease), transform var(--dur-2) var(--ease),
+    box-shadow var(--dur-2) var(--ease);
+}
+
+.import-drop.is-dragging {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}

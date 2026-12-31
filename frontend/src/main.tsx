@@ -11,6 +11,7 @@ import ComparePage from './pages/ComparePage';
 import ImportPage from './pages/ImportPage';
 import SensitivityPage from './pages/SensitivityPage';
 import AiSettingsPage from './pages/AiSettingsPage';
+import NotFoundPage from './pages/NotFoundPage';
 import { AppShell } from './components/shell/AppShell';
 import { ToastProvider } from './components/ui/Toast';
 import './styles/tokens.css';
@@ -39,6 +40,7 @@ function App() {
             <Route path="/sensitivity" element={<SensitivityPage />} />
             <Route path="/import" element={<ImportPage />} />
             <Route path="/ai-settings" element={<AiSettingsPage />} />
+            <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </AppShell>
       </ToastProvider>

@@ -50,6 +50,15 @@ export function AppShell({ children }: { children: ReactNode }) {
     previousPath.current = location.pathname;
   }, [location.pathname]);
 
+  // Intestazione compatta allo scroll: titolo e azioni restano visibili.
+  useEffect(() => {
+    const onScroll = () =>
+      document.documentElement.classList.toggle('scrolled', window.scrollY > 140);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
   // Comandi rapidi: Ctrl/Cmd + K.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {

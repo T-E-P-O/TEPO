@@ -242,6 +242,14 @@ export function ConfirmDialog({
         aria-label={title}
         onClick={(event) => event.stopPropagation()}
       >
+        <button
+          type="button"
+          className="confirm-dialog__close"
+          aria-label="Chiudi senza confermare"
+          onClick={onCancel}
+        >
+          <Icon name="close" size={15} />
+        </button>
         <h2 className="confirm-dialog__title">{title}</h2>
         <div className="confirm-dialog__body">{children}</div>
         <div className="confirm-dialog__actions">
