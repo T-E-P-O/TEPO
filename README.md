@@ -53,7 +53,7 @@ L'architettura di TEPO è stata selezionata per soddisfare i rigorosi requisiti 
 | **Backend** | Java 21, Spring Boot 3.3.4 | Robustezza enterprise, gestione avanzata dei thread e runtime nativo per il solver. |
 | **Ottimizzatore** | Google OR-Tools CP-SAT 9.11 | Risoluzione esatta del modello binario con vincoli lineari e logici; tie-break canonico in quattro passi (obiettivo, costo minimo, numero minimo di interventi, selezione lessicografica). |
 | **Database** | PostgreSQL 16 | Vincoli di integrità referenziale (`FOREIGN KEY`, incompatibilità, prerequisiti) e transazionalità ACID. |
-| **Migrazioni** | Flyway | Evoluzione deterministica e versionata dello schema relazionale (`V1__init.sql`, `V2__optimization_runs.sql`, `V3__snapshot_run_immutabile.sql`). |
+| **Migrazioni** | Flyway | Evoluzione deterministica e versionata dello schema relazionale (`V1__init.sql`, `V2__optimization_runs.sql`, `V3__snapshot_run_immutabile.sql`, `V4__ai_config.sql`). |
 | **Frontend** | React 18, TypeScript, Vite | UI reattiva, tipizzazione statica completa a tempo di compilazione senza errori di runtime. |
 | **Design System** | Strumento Civico (CSS puro) | Doppio registro visivo (*Relazione* carta / *Sala operativa* grafite), progettato seguendo le linee guida WCAG 2.1 AA (contrasti e focus verificati manualmente; audit automatico non eseguito). |
 | **Mappe** | Leaflet + OpenStreetMap (CartoDB opzionale) | Rendering cartografico georeferenziato ad alte prestazioni e supporto temi chiaro/scuro. |
@@ -153,9 +153,36 @@ Decisione per la demo su https://tepo.onrender.com (dati sintetici dichiarati), 
 - **Scritture del catalogo protette:** import CSV, creazione di edifici e interventi e metodi `PUT`/`PATCH`/`DELETE` richiedono l'intestazione `X-Admin-Token` con il token da variabile d'ambiente `TEPO_ADMIN_TOKEN`. Senza token configurato sul server le scritture sono disabilitate (fail-closed): un visitatore non può svuotare né alterare il catalogo.
 - **Letture e calcolo pubblici:** consultazione, ottimizzazione, analisi di sensibilità e proposta AI restano pubbliche perché servono alla valutazione e non modificano il catalogo.
 
+## Attivare l'assistente AI
+
+Senza configurazione l'assistente resta **rule-based** (deterministico, locale): solver e resto dell'app non dipendono dall'AI. Un amministratore può attivare un provider LLM OpenAI-compatibile dalla pagina **Impostazioni AI** (sezione Amministrazione), senza riavvio:
+
+| Provider | Endpoint base | Chiave |
+|---|---|---|
+| OpenRouter | `https://openrouter.ai/api/v1` | sì |
+| OpenAI | `https://api.openai.com/v1` | sì |
+| Anthropic (compatibile OpenAI) | `https://api.anthropic.com/v1` | sì |
+| Google Gemini (compatibile OpenAI) | `https://generativelanguage.googleapis.com/v1beta/openai` | sì |
+| Mistral | `https://api.mistral.ai/v1` | sì |
+| Groq | `https://api.groq.com/openai/v1` | sì |
+| DeepSeek | `https://api.deepseek.com/v1` | sì |
+| Ollama (locale) | `http://localhost:11434/v1` | no |
+| Personalizzato | URL https inserito dall'amministratore | opzionale |
+
+Modello di sicurezza:
+
+- **Prerequisiti lato server:** `TEPO_ADMIN_TOKEN` (protegge salvataggio e verifica; senza, impostazioni in sola lettura e demo non modificabile) e `TEPO_AI_MASTER_KEY` (cifra la chiave API a riposo con AES-GCM; generarla con `openssl rand -base64 32` e impostarla solo nell'ambiente del server).
+- **Chiave write-only:** si inserisce in un campo password, viaggia solo verso il backend, è salvata cifrata in tabella `ai_config` e non viene mai restituita dalle API (solo stato e ultimi 4 caratteri), mai in `localStorage`, log o URL. Token amministratore e chiave restano solo in memoria della pagina.
+- **Endpoint validati:** preset bloccati sul loro endpoint; personalizzato solo https verso host pubblici (anti-SSRF, niente rete interna o metadata cloud); Ollama solo su localhost; redirect mai seguiti.
+- **Precedenza ambiente:** `LLM_API_KEY`/`LLM_API_ENDPOINT`/`LLM_MODEL`/`TEPO_AI_ENABLED` (con `LLM_PROVIDER` opzionale), se presenti, vincono sulla configurazione salvata da UI.
+- **Mascheramento dati:** di default verso il provider vanno solo codici `ED-001`/`INT-001` e fasce di consumo aggregato, mai nomi, indirizzi o serie mensili; la mappatura resta sul server. Il testo libero dell'operatore viene inviato così com'è (avviso in UI). L'opzione «solo dati aggregati» è disattivabile solo da amministratore, con avviso. Con Ollama locale nessun dato lascia il server; con provider cloud i dati mascherati vanno al provider selezionato. Cambi di configurazione e prompt sanitizzati sono registrati in audit lato server (`ai_audit`), senza chiavi.
+- **Fallback:** test di connessione o chiamata falliti ⇒ messaggio d'errore e assistente rule-based attivo. Le proposte AI richiedono sempre approvazione umana.
+
+---
+
 ## Contratto API (`oas3.yaml`)
 
-- **Specifica versionata:** [`oas3.yaml`](oas3.yaml) nella radice del repository è il contratto OpenAPI 3 spec-first: 20 endpoint degli 8 controller API, con esempi tratti dal dataset demo sintetico (edifici `BLD-*`, interventi `OPT-*`).
+- **Specifica versionata:** [`oas3.yaml`](oas3.yaml) nella radice del repository è il contratto OpenAPI 3 spec-first: 22 endpoint dei 9 controller API, con esempi tratti dal dataset demo sintetico (edifici `BLD-*`, interventi `OPT-*`).
 - **Autenticazione:** le scritture del catalogo (import CSV, creazione di edifici e interventi, `PUT`/`DELETE`) dichiarano lo schema di sicurezza `adminToken` (intestazione `X-Admin-Token`); letture, ottimizzazione, sensibilità e proposta AI sono pubbliche.
 - **Errori:** risposte `400`/`401`/`403`/`404`/`500` dichiarate per operazione; gli errori applicativi sono `ProblemDetail` RFC 7807 (`application/problem+json`).
 - **Anti-drift:** `OpenApiContractTest` (eseguito da `mvn test` in CI) confronta operazioni, risposte, sicurezza e schemi di `oas3.yaml` con la specifica generata a runtime da springdoc: se un endpoint cambia senza aggiornare `oas3.yaml`, il test fallisce. In CI la specifica generata viene anche esportata come artefatto `oas3` per il confronto visivo.
