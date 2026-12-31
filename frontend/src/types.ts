@@ -154,6 +154,32 @@ export type AiStatus = {
   llmConfigured: boolean;
   activeProvider: string;
   notes: string[];
+  provider: string | null;
+  model: string | null;
+  endpoint: string | null;
+  keyConfigured: boolean;
+  keyLast4: string | null;
+  configSource: 'env' | 'db' | 'none';
+  aggregateOnly: boolean;
+  masterKeyConfigured: boolean;
+  adminWriteEnabled: boolean;
+};
+
+export type AiConfigPayload = {
+  provider: string;
+  endpoint: string;
+  model: string;
+  // Assente = invariata, stringa vuota = rimozione. Mai persistita nel browser.
+  apiKey?: string;
+  aggregateOnly: boolean;
+};
+
+export type AiTestResult = {
+  ok: boolean;
+  kind: string;
+  message: string;
+  provider: string | null;
+  model: string | null;
 };
 
 // Sensibilità
