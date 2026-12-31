@@ -58,3 +58,33 @@
   padding-top: var(--space-3);
   border-top: 1px solid var(--rule);
 }
+
+.ai-settings__secret {
+  position: relative;
+  display: block;
+}
+
+.ai-settings__secret .input {
+  width: 100%;
+  padding-right: 44px;
+}
+
+.ai-settings__reveal {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  color: var(--text-secondary);
+  background: transparent;
+  border: 0;
+  transform: translateY(-50%);
+}
+
+.ai-settings__reveal:hover:not(:disabled) {
+  color: var(--text-primary);
+}

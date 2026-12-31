@@ -64,10 +64,11 @@ export function SideNav() {
               className={({ isActive }) => `rail__link${isActive ? ' is-active' : ''}`}
               title={item.description}
             >
+              <Icon name={item.icon} size={15} className="rail__icon" />
+              <span className="rail__text">{item.label}</span>
               <span className="rail__num" aria-hidden="true">
                 {item.number}
               </span>
-              <span className="rail__text">{item.label}</span>
             </NavLink>
           ))}
         </div>
