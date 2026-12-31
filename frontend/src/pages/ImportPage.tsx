@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { ChangeEvent, DragEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Icon } from '../components/ui/Icon';
+import { Icon, IconSwap } from '../components/ui/Icon';
 import {
   Field,
   Notice,
@@ -42,9 +42,9 @@ export default function ImportPage() {
   const [validating, setValidating] = useState(false);
   const [committing, setCommitting] = useState(false);
   const [dragging, setDragging] = useState(false);
-  const [adminToken, setAdminToken] = useState(
-    () => window.sessionStorage.getItem('tepo-admin-token') ?? ''
-  );
+  // Token solo in memoria di pagina, mai in storage del browser.
+  const [adminToken, setAdminToken] = useState('');
+  const [copiedHeader, setCopiedHeader] = useState(false);
 
   const trimmed = content.trim();
   const currentStep = result ? 3 : preview ? 2 : 1;
@@ -181,6 +181,19 @@ export default function ImportPage() {
       <details className="details import-format">
         <summary>Formato richiesto</summary>
         <pre className="import-format__code">{REQUIRED_HEADER}</pre>
+        <button
+          type="button"
+          className="btn btn--ghost btn--sm"
+          onClick={() => {
+            void navigator.clipboard?.writeText(REQUIRED_HEADER).then(() => {
+              setCopiedHeader(true);
+              window.setTimeout(() => setCopiedHeader(false), 2000);
+            });
+          }}
+        >
+          <IconSwap name={copiedHeader ? 'check' : 'copy'} size={13} />
+          {copiedHeader ? 'Intestazione copiata' : 'Copia intestazione'}
+        </button>
         <p className="hint">
           Separatore: virgola · Decimali: punto o virgola · Encoding: UTF-8 (BOM tollerato) · Righe
           vuote ignorate.
@@ -249,7 +262,7 @@ export default function ImportPage() {
             placeholder="Token amministratore"
             onChange={(event) => {
               setAdminToken(event.target.value);
-              window.sessionStorage.setItem('tepo-admin-token', event.target.value);
+              // niente persistenza del token
             }}
           />
         </Field>
@@ -276,7 +289,12 @@ export default function ImportPage() {
             disabled={!canCommit}
             aria-describedby="import-commit-hint"
           >
-            {committing ? <Spinner label="Importazione in corso" /> : (
+            {committing ? <Spinner label="Importazione in corso" /> : result ? (
+              <>
+                <Icon name="check" size={14} className="check-draw" />
+                Importato
+              </>
+            ) : (
               <>
                 <Icon name="import" size={14} />
                 Importa i record validi

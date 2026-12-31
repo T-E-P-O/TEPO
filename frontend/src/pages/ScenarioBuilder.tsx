@@ -371,6 +371,7 @@ export default function ScenarioBuilder() {
                 label="Budget (EUR)"
                 htmlFor="scenario-budget"
                 help="Budget complessivo disponibile per il portafoglio."
+                error={invalidBudget ? 'Il budget deve essere maggiore di zero.' : undefined}
               >
                 <input
                   id="scenario-budget"
@@ -539,7 +540,18 @@ export default function ScenarioBuilder() {
                 <Icon name="play" size={14} />
                 Ottimizza portafoglio
               </button>
-              {submitting && <Spinner label="Ottimizzazione in corso…" />}
+              {submitting && (
+                <span className="solver-wait" role="status">
+                  <Spinner label="Ottimizzazione in corso…" />
+                  <span className="solver-progress" aria-hidden="true">
+                    <span className="solver-progress__bar" />
+                  </span>
+                  <span className="hint">
+                    Il calcolo è sul server: l'ultimo risultato resta visibile in Dashboard e
+                    Risultato finché il nuovo piano non è pronto.
+                  </span>
+                </span>
+              )}
               <span className="hint">Il solver matematico resta l'autorità sul risultato.</span>
             </div>
           </section>

@@ -78,9 +78,9 @@ describe('AppShell', () => {
 });
 
 describe('ThemeToggle', () => {
-  it('commuta il registro e lo persiste', async () => {
+  it('commuta il tema e lo persiste', async () => {
     render(<ThemeToggle />);
-    const button = screen.getByRole('button', { name: /passa al registro/i });
+    const button = screen.getByRole('button', { name: /passa al tema scura/i });
     await userEvent.click(button);
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
     expect(localStorage.getItem('tepo:theme')).toBe('dark');

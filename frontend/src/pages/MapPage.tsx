@@ -36,6 +36,7 @@ import type { Building, InterventionOption } from '../types';
 import { ContextMenu, MenuButton, openOnContextMenu } from '../components/ui/ContextMenu';
 import type { ContextMenuState } from '../components/ui/ContextMenu';
 import { useContextActions } from '../hooks/useContextActions';
+import { useHoverIntent } from '../lib/hoverIntent';
 import '../styles/pages/map.css';
 
 function MapController({ selectedBuilding }: { selectedBuilding: Building | null }) {
@@ -80,7 +81,20 @@ export default function MapPage() {
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(searchParams.get('building'));
   const [menu, setMenu] = useState<ContextMenuState | null>(null);
+  const [stateFilter, setStateFilter] = useState<BuildingState | 'all'>('all');
+  const [legendOpen, setLegendOpen] = useState(false);
   const { buildingItems } = useContextActions();
+  const [hoverCard, setHoverCard] = useState<{ id: string; top: number; left: number } | null>(null);
+  const hoverPanelRef = useRef<HTMLDivElement>(null);
+  const hoverIntent = useHoverIntent({
+    activeId: hoverCard?.id ?? null,
+    panelRef: hoverPanelRef,
+    onActivate: (id, event) => {
+      const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+      setHoverCard({ id, top: Math.max(8, rect.top), left: Math.max(8, rect.left - 280) });
+    },
+    onClose: () => setHoverCard(null)
+  });
   const listRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
 
   const buildings = buildingsQuery.data ?? EMPTY_BUILDINGS;
@@ -220,7 +234,7 @@ export default function MapPage() {
         subtitle="Planimetria tecnica degli edifici del dataset demo. La dimensione del marcatore rappresenta l'investimento; colore, contorno e chip testuali descrivono lo stato rispetto all'ultimo risultato in sessione."
         actions={
           <Badge tone="info" dot>
-            Registro: {registerLabel(theme)}
+            Tema: {registerLabel(theme)}
           </Badge>
         }
       />
@@ -265,7 +279,9 @@ export default function MapPage() {
                       maxZoom={19}
                     />
                     <MapController selectedBuilding={selectedRow?.building ?? null} />
-                    {rows.map((row) => {
+                    {rows
+                      .filter((row) => stateFilter === 'all' || row.state === stateFilter)
+                      .map((row) => {
                       const stroke = STATE_STROKE[row.state][theme];
                       const path = STATE_PATH[row.state];
                       return (
@@ -331,6 +347,53 @@ export default function MapPage() {
                       );
                     })}
                   </MapContainer>
+                )}
+                {!buildingsQuery.loading && rows.length > 0 && (
+                  <div className="map-toolbar" role="toolbar" aria-label="Filtri e legenda della mappa">
+                    <span className="map-toolbar__label">
+                      <Icon name="filter" size={13} /> Stato
+                    </span>
+                    <button
+                      type="button"
+                      className="map-toolbar__btn"
+                      aria-pressed={stateFilter === 'all'}
+                      onClick={() => setStateFilter('all')}
+                    >
+                      Tutti
+                    </button>
+                    {STATE_ORDER.map((state) => (
+                      <button
+                        key={state}
+                        type="button"
+                        className="map-toolbar__btn"
+                        aria-pressed={stateFilter === state}
+                        onClick={() => setStateFilter(state)}
+                      >
+                        {STATE_META[state].label}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      className="map-toolbar__btn"
+                      aria-expanded={legendOpen}
+                      onClick={() => setLegendOpen((value) => !value)}
+                    >
+                      <Icon name="layers" size={13} /> Legenda
+                    </button>
+                    {legendOpen && (
+                      <ul className="map-toolbar__legend" aria-label="Legenda degli stati">
+                        {STATE_ORDER.map((state) => (
+                          <li key={state}>
+                            <span
+                              className={`map-legend__swatch map-legend__swatch--${state}`}
+                              aria-hidden="true"
+                            />
+                            {STATE_META[state].label} · {STATE_LEGEND[state]}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
                 )}
               </div>
             </Panel>
@@ -417,7 +480,7 @@ export default function MapPage() {
                     : 'Prova con un nome, un indirizzo o una tipologia diversa.'}
                 </EmptyState>
               ) : (
-                <ul className="map-list" aria-label="Elenco degli edifici">
+                <ul className="map-list" aria-label="Elenco degli edifici" {...hoverIntent.containerProps}>
                   {filteredRows.map((row) => {
                     const isSelected = row.building.id === selectedId;
                     return (
@@ -432,6 +495,7 @@ export default function MapPage() {
                           type="button"
                           className={`map-list__item${isSelected ? ' is-selected' : ''}`}
                           aria-pressed={isSelected}
+                          {...hoverIntent.triggerProps(row.building.id)}
                           onClick={() => selectBuilding(row.building.id)}
                           ref={(node) => {
                             if (node) listRefs.current.set(row.building.id, node);
@@ -485,6 +549,35 @@ export default function MapPage() {
           </aside>
         </section>
       )}
+      {hoverCard && (() => {
+        const row = rows.find((r) => r.building.id === hoverCard.id);
+        if (!row) return null;
+        const items = buildingItems(
+          row.building,
+          (optionsByBuilding.get(row.building.id) ?? []).map((option) => option.id),
+          { detailLabel: 'Dettaglio edificio', mapLabel: 'Centra sulla mappa', onDetail: () => selectBuilding(row.building.id) }
+        );
+        return (
+          <div
+            ref={hoverPanelRef}
+            className="hover-card"
+            style={{ top: hoverCard.top, left: hoverCard.left }}
+            {...hoverIntent.panelProps}
+          >
+            <strong>{row.building.name}</strong>
+            <span className="map-list__meta">
+              {row.building.buildingType ?? 'Tipologia non indicata'} · {selectedCountLabel(row.optionCount)}
+            </span>
+            <div className="hover-card__actions">
+              {items.filter((item) => !item.disabled).map((item) => (
+                <button key={item.id} type="button" className="btn btn--ghost btn--sm" onClick={() => { item.onSelect(); setHoverCard(null); }}>
+                  {item.icon && <Icon name={item.icon} size={14} />} {item.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        );
+      })()}
       <ContextMenu state={menu} onClose={() => setMenu(null)} />
     </div>
   );

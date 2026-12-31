@@ -3,7 +3,8 @@ import { fetchAiStatus, proposeWithAi } from '../services/api';
 import type { AiStatus, ScenarioProposalDto, ScenarioProposalSource } from '../types';
 import { objectiveLabel, proposalSourceLabel, proposalSourceTone } from '../lib/labels';
 import { formatEur } from '../lib/format';
-import { Badge, Field, Notice, Panel } from './ui/primitives';
+import { Badge, Expandable, Field, Notice, Panel } from './ui/primitives';
+import { IconSwap } from './ui/Icon';
 
 type Props = {
   // Tutti gli ID del catalogo corrente, usati per calcolare gli esclusi proposti.
@@ -114,13 +115,14 @@ export default function AiAssistantPanel({ allOptionIds, onApply, onExcludedIdsC
             aria-expanded={expanded}
             aria-controls="ai-memo-body"
           >
+            <IconSwap name={expanded ? 'close' : 'plus'} size={13} />
             {expanded ? 'Chiudi' : 'Apri'}
           </button>
         </>
       }
     >
-      {expanded ? (
-        <div id="ai-memo-body" className="ai-memo__body">
+      <Expandable open={expanded} id="ai-memo-body">
+        <div className="ai-memo__body">
           {status && status.notes.length > 0 && (
             <div className="ai-memo__notes">
               <span className="eyebrow">Note del provider</span>
@@ -240,7 +242,8 @@ export default function AiAssistantPanel({ allOptionIds, onApply, onExcludedIdsC
             </article>
           )}
         </div>
-      ) : (
+      </Expandable>
+      {!expanded && (
         <p className="hint">
           Apri la nota per descrivere lo scenario in linguaggio naturale. L'assistente propone
           parametri; il solver matematico resta l'autorità sul risultato.

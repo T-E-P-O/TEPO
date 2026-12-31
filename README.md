@@ -55,7 +55,7 @@ L'architettura di TEPO è stata selezionata per soddisfare i rigorosi requisiti 
 | **Database** | PostgreSQL 16 | Vincoli di integrità referenziale (`FOREIGN KEY`, incompatibilità, prerequisiti) e transazionalità ACID. |
 | **Migrazioni** | Flyway | Evoluzione deterministica e versionata dello schema relazionale (`V1__init.sql`, `V2__optimization_runs.sql`, `V3__snapshot_run_immutabile.sql`, `V4__ai_config.sql`). |
 | **Frontend** | React 18, TypeScript, Vite | UI reattiva, tipizzazione statica completa a tempo di compilazione senza errori di runtime. |
-| **Design System** | Strumento Civico (CSS puro) | Doppio registro visivo (*Relazione* carta / *Sala operativa* grafite), progettato seguendo le linee guida WCAG 2.1 AA (contrasti e focus verificati manualmente; audit automatico non eseguito). |
+| **Design System** | Strumento Civico (CSS puro) | Doppio tema visivo (*Chiara* carta / *Scura* grafite), progettato seguendo le linee guida WCAG 2.1 AA (contrasti e focus verificati manualmente; audit automatico non eseguito). |
 | **Mappe** | Leaflet + OpenStreetMap (CartoDB opzionale) | Rendering cartografico georeferenziato ad alte prestazioni e supporto temi chiaro/scuro. |
 | **API Docs** | springdoc-openapi (Swagger UI) | Documentazione interattiva OpenAPI v3 a runtime in locale; disabilitata nella demo pubblica (vedi «Sicurezza della demo pubblica»). |
 | **Infrastruttura** | Docker Compose, Render Blueprint | Containerizzazione multi-stage per collaudo locale e deploy su cloud PaaS. |

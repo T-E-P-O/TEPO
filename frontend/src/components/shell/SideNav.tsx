@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import { NAV_GROUPS } from '../../lib/nav';
 import { useSession } from '../../hooks/useSession';
@@ -13,9 +13,23 @@ import {
 } from '../ui/ContextMenu';
 import type { ContextMenuState } from '../ui/ContextMenu';
 import { useContextActions } from '../../hooks/useContextActions';
-import { Icon } from '../ui/Icon';
+import { Icon, IconSwap } from '../ui/Icon';
+import { prefetchRoute } from '../../services/api';
+
+const RAIL_KEY = 'tepo:rail-collapsed';
 
 export function SideNav() {
+  const [collapsed, setCollapsed] = useState(
+    () => window.localStorage.getItem(RAIL_KEY) === '1'
+  );
+  useEffect(() => {
+    document.documentElement.classList.toggle('rail-collapsed', collapsed);
+    try {
+      window.localStorage.setItem(RAIL_KEY, collapsed ? '1' : '0');
+    } catch {
+      // niente
+    }
+  }, [collapsed]);
   const session = useSession();
   const toast = useToast();
   const [confirmReset, setConfirmReset] = useState(false);
@@ -52,7 +66,7 @@ export function SideNav() {
   };
 
   return (
-    <nav className="rail" aria-label="Sezioni dell'applicazione">
+    <nav className={`rail${collapsed ? ' rail--collapsed' : ''}`} aria-label="Sezioni dell'applicazione">
       {NAV_GROUPS.map((group) => (
         <div className="rail__group" key={group.label}>
           <p className="rail__group-label">{group.label}</p>
@@ -62,7 +76,9 @@ export function SideNav() {
               to={item.to}
               end={item.to === '/'}
               className={({ isActive }) => `rail__link${isActive ? ' is-active' : ''}`}
-              title={item.description}
+              title={collapsed ? item.label : item.description}
+              onMouseEnter={() => prefetchRoute(item.to)}
+              onFocus={() => prefetchRoute(item.to)}
             >
               <Icon name={item.icon} size={15} className="rail__icon" />
               <span className="rail__text">{item.label}</span>
@@ -73,6 +89,18 @@ export function SideNav() {
           ))}
         </div>
       ))}
+
+      <button
+        type="button"
+        className="rail__toggle"
+        aria-expanded={!collapsed}
+        aria-label={collapsed ? 'Espandi la navigazione' : 'Riduci la navigazione a icone'}
+        title={collapsed ? 'Espandi la navigazione' : 'Riduci la navigazione a icone'}
+        onClick={() => setCollapsed((value) => !value)}
+      >
+        <IconSwap name={collapsed ? 'chevron-down' : 'chevron-up'} size={14} />
+        <span className="rail__text">{collapsed ? 'Espandi' : 'Riduci a icone'}</span>
+      </button>
 
       <div className="rail__session">
         <p className="rail__session-title">
