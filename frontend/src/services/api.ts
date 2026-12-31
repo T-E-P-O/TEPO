@@ -168,6 +168,10 @@ export type SensitivityRequest = {
   points?: number;
   minFactor?: number;
   maxFactor?: number;
+  incompatibilities?: string[][];
+  prerequisites?: string[][];
+  maxNumber?: number | null;
+  maxNumberOptionIds?: string[];
 };
 
 export function runSensitivityBudget(
