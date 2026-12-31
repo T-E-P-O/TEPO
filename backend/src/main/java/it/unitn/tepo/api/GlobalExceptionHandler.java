@@ -12,7 +12,6 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 
 import java.net.URI;
-import java.util.NoSuchElementException;
 import java.time.Instant;
 
 @RestControllerAdvice
@@ -24,11 +23,6 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ProblemDetail> handleBadRequest(IllegalArgumentException ex, HttpServletRequest request) {
         log.warn("Bad request: {}", ex.getMessage());
         return problem(HttpStatus.BAD_REQUEST, "Richiesta non valida", ex.getMessage(), request);
-    }
-
-    @ExceptionHandler(NoSuchElementException.class)
-    public ResponseEntity<ProblemDetail> handleNotFound(NoSuchElementException ex, HttpServletRequest request) {
-        return problem(HttpStatus.NOT_FOUND, "Non trovato", ex.getMessage(), request);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

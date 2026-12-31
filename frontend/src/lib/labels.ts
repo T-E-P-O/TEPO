@@ -206,8 +206,8 @@ export function provenanceTone(value: string): Tone {
 
 const SOURCE_LABELS: Record<ScenarioProposalSource, string> = {
   RULE_BASED: 'Regole locali',
-  LLM: 'Provider AI',
-  LLM_FALLBACK_RULE_BASED: 'Regole locali (provider non utilizzabile)'
+  LLM: 'LLM',
+  LLM_FALLBACK_RULE_BASED: 'LLM (fallback locale)'
 };
 
 const SOURCE_TONES: Record<ScenarioProposalSource, Tone> = {

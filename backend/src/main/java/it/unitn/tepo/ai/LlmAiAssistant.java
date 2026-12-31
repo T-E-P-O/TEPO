@@ -72,7 +72,7 @@ public class LlmAiAssistant implements AiAssistant {
         AiConfigService.EffectiveConfig config = configService != null
                 ? configService.effective() : envOnlyConfig();
         if (!config.llmUsable()) {
-            return fallback(text, "Nessun provider AI attivo: ho usato le regole locali.",
+            return fallback(text, "Provider LLM non configurato: uso assistente locale deterministico.",
                     null);
         }
 
@@ -89,40 +89,25 @@ public class LlmAiAssistant implements AiAssistant {
                     config, props.getTimeoutSeconds());
         } catch (LlmClientException ex) {
             log.info("LLM call failed: kind={} msg={}", ex.getKind(), ex.getMessage());
-            return fallback(text, "Il provider AI non ha risposto: ho usato le regole locali.",
-                    null);
+            return fallback(text, "Errore dal provider LLM (" + ex.getKind() + "): "
+                    + ex.getMessage() + ". Uso assistente locale.", null);
         }
 
         LlmRawProposal parsed;
         try {
-            parsed = parseWithOneRetry(raw, userPrompt, config);
+            parsed = parser.parse(raw);
         } catch (LlmClientException ex) {
             log.info("LLM response unparsable: {}", ex.getMessage());
-            return fallback(text, "La risposta del provider AI non era utilizzabile: "
-                    + "ho usato le regole locali.", null);
+            return fallback(text, "Risposta LLM non interpretabile: " + ex.getMessage()
+                    + ". Uso assistente locale.", null);
         }
 
         try {
             return mergeWithValidation(parsed, candidates, text, maskedToReal);
         } catch (IllegalArgumentException ex) {
             log.info("LLM proposal invalid: {}", ex.getMessage());
-            return fallback(text, "La proposta del provider AI non era valida: "
-                    + "ho usato le regole locali.", null);
-        }
-    }
-
-    // JSON non valido: un secondo tentativo chiedendo solo JSON, poi ripiego.
-    private LlmRawProposal parseWithOneRetry(String raw, String userPrompt,
-                                             AiConfigService.EffectiveConfig config) {
-        try {
-            return parser.parse(raw);
-        } catch (LlmClientException first) {
-            log.info("LLM response unparsable, retry once: {}", first.getMessage());
-            String retryRaw = client.complete(LlmPromptTemplates.SYSTEM_PROMPT,
-                    userPrompt + "\n\nLa risposta precedente non era JSON valido. "
-                            + "Rispondi con il solo oggetto JSON richiesto, senza altro testo.",
-                    config, props.getTimeoutSeconds());
-            return parser.parse(retryRaw);
+            return fallback(text, "Proposta LLM non valida: " + ex.getMessage()
+                    + ". Uso assistente locale.", null);
         }
     }
 
@@ -130,34 +115,35 @@ public class LlmAiAssistant implements AiAssistant {
                                                  List<CandidateOption> candidates,
                                                  String originalText,
                                                  Map<String, String> maskedToReal) {
-        List<String> warnings = new ArrayList<>(PlainText.cleanAll(parsed.warnings()));
-        List<String> missing = new ArrayList<>(PlainText.cleanAll(parsed.missingInformation())
-                .stream()
-                .filter(m -> !m.equalsIgnoreCase("budget") && !m.equalsIgnoreCase("obiettivo"))
-                .toList());
+        List<String> warnings = new ArrayList<>(safe(parsed.warnings()));
+        List<String> missing = new ArrayList<>(safe(parsed.missingInformation()));
 
-        // 1) Obiettivo: riconosciuto oppure mancante, mai un default presentato come scelta.
+        // 1) Obiettivo: stringa nota o null.
         Objective objective = parser.parseObjective(parsed.objective());
         if (objective == null) {
-            addMissing(missing, "Obiettivo: risparmio energetico, risparmio economico "
-                    + "o riduzione della CO2?");
+            warnings.add("Obiettivo non riconosciuto nella risposta LLM: uso il valore di default ENERGY_SAVING.");
+            objective = Objective.ENERGY_SAVING;
         }
 
-        // 2) Budget: positivo se specificato, altrimenti mancante da chiedere.
-        Long budget = parsed.budgetCents();
-        if (budget == null) {
-            addMissing(missing, "Budget: quanto vuoi spendere al massimo?");
-        } else if (budget <= 0) {
-            throw new IllegalArgumentException("budget non positivo");
+        // 2) Budget: deve essere > 0 se specificato.
+        long budget;
+        if (parsed.budgetCents() == null) {
+            budget = 500_000_00L;
+            missing.add("budgetCents");
+            warnings.add("Budget non specificato: uso il default 500000 EUR (50000000 cent).");
+        } else if (parsed.budgetCents() <= 0) {
+            throw new IllegalArgumentException("budgetCents non positivo: " + parsed.budgetCents());
+        } else {
+            budget = parsed.budgetCents();
         }
 
         // 3) maxNumber opzionale e positivo; non è in ScenarioProposal, ma va negli avvisi.
         if (parsed.maxNumber() != null) {
             if (parsed.maxNumber() <= 0) {
-                warnings.add("Numero massimo di interventi non valido: ignorato.");
+                warnings.add("maxNumber non positivo: ignorato.");
             } else {
-                warnings.add("Numero massimo di interventi indicato (" + parsed.maxNumber()
-                        + "): non viene applicato da solo, impostalo tu nello scenario.");
+                warnings.add("maxNumber = " + parsed.maxNumber()
+                        + " rilevato ma non ancora applicato automaticamente; verifica manualmente.");
             }
         }
 
@@ -170,11 +156,10 @@ public class LlmAiAssistant implements AiAssistant {
         int dropped = (parsed.excludedOptionIds() == null ? 0
                 : parsed.excludedOptionIds().size()) - excluded.size();
         if (dropped > 0) {
-            warnings.add(dropped + " interventi da escludere non erano nel catalogo "
-                    + "e sono stati ignorati.");
+            warnings.add(dropped + " ID di esclusione non presenti nel catalogo sono stati ignorati.");
         }
         if (!excluded.isEmpty()) {
-            warnings.add("Interventi che il provider propone di escludere: " + excluded
+            warnings.add("Esclusioni proposte dall'LLM: " + excluded
                     + ". Verifica prima di applicare.");
         }
 
@@ -185,8 +170,8 @@ public class LlmAiAssistant implements AiAssistant {
         }
 
         String explanation = parsed.reasoning() == null || parsed.reasoning().isBlank()
-                ? "Proposta del provider AI: controlla i parametri prima di applicare."
-                : PlainText.clean(parsed.reasoning());
+                ? "Proposta generata dal provider LLM."
+                : parsed.reasoning().strip();
 
         return new ScenarioProposal(
                 budget,
@@ -200,16 +185,9 @@ public class LlmAiAssistant implements AiAssistant {
         );
     }
 
-    private static void addMissing(List<String> missing, String question) {
-        String prefix = question.substring(0, question.indexOf(':')).toLowerCase() + ":";
-        boolean alreadyAsked = missing.stream()
-                .anyMatch(m -> m.toLowerCase().startsWith(prefix));
-        if (!alreadyAsked) missing.add(question);
-    }
-
     private ScenarioProposal fallback(String text, String reason, Throwable cause) {
         ScenarioProposal base = ruleBased.propose(text);
-        List<String> warnings = new ArrayList<>(base.warnings());
+        List<String> warnings = new ArrayList<>();
         warnings.add(reason);
         return new ScenarioProposal(
                 base.budgetCents(),

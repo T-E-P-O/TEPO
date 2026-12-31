@@ -2,7 +2,6 @@ package it.unitn.tepo.api;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import it.unitn.tepo.ai.AiAssistant;
-import it.unitn.tepo.ai.ResultExplainer;
 import it.unitn.tepo.ai.llm.AiConfigService;
 import it.unitn.tepo.ai.llm.LlmClient;
 import it.unitn.tepo.ai.llm.LlmClientException;
@@ -28,21 +27,14 @@ class AiControllerTest {
         AiConfigService service = Mockito.mock(AiConfigService.class);
         when(service.effective()).thenReturn(config());
         when(service.masterKeyConfigured()).thenReturn(true);
-        when(service.savedConfigs()).thenReturn(java.util.List.of(
-                new AiConfigService.SavedConfig("openrouter",
-                        "https://openrouter.ai/api/v1", "openai/gpt-4o-mini",
-                        true, "1234", true, true, java.time.Instant.now())));
         AiController controller = new AiController(
-                Mockito.mock(AiAssistant.class), Mockito.mock(ResultExplainer.class),
-                service, "token-finto");
+                Mockito.mock(AiAssistant.class), service, "token-finto");
 
         String json = new ObjectMapper().writeValueAsString(controller.status());
         assertFalse(json.contains(FAKE_KEY));
         assertTrue(json.contains("1234"));
         assertTrue(json.contains("openrouter"));
         assertTrue(json.contains("\"configSource\":\"db\""));
-        assertTrue(json.contains("\"savedConfigs\""));
-        assertTrue(json.contains("\"active\":true"));
     }
 
     @Test
@@ -63,13 +55,12 @@ class AiControllerTest {
             }
         };
         AiController statusController = new AiController(
-                Mockito.mock(AiAssistant.class), Mockito.mock(ResultExplainer.class),
-                service, "token-finto");
+                Mockito.mock(AiAssistant.class), service, "token-finto");
         AiAdminController admin = new AiAdminController(service, failing, statusController);
 
         AiAdminController.AiTestResponse result = admin.test(
                 new AiAdminController.AiConfigRequest("openrouter",
-                        "https://openrouter.ai/api/v1", "openai/gpt-4o-mini", FAKE_KEY, true, true));
+                        "https://openrouter.ai/api/v1", "openai/gpt-4o-mini", FAKE_KEY, true));
         assertFalse(result.ok());
         assertEquals("provider_error", result.kind());
         String json = new ObjectMapper().writeValueAsString(result);

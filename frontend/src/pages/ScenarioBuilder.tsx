@@ -212,8 +212,6 @@ export default function ScenarioBuilder() {
   };
 
   const applyProposal = (proposal: ScenarioProposalDto) => {
-    // Il pannello assistente consegna solo proposte complete (mancanti chiesti lì).
-    if (proposal.budgetCents === null || proposal.objective === null) return;
     draftDirtyRef.current = true;
     setBudgetEur(Math.max(0, Math.round(proposal.budgetCents / 100)));
     setObjective(proposal.objective);

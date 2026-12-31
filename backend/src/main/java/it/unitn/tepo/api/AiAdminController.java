@@ -7,8 +7,6 @@ import it.unitn.tepo.ai.llm.LlmClientException;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -37,20 +35,6 @@ public class AiAdminController {
     @PutMapping
     public AiController.AiStatusResponse save(@Valid @RequestBody AiConfigRequest request) {
         configService.save(request.toCommand());
-        return aiController.status();
-    }
-
-    // Cambio provider attivo con una azione, senza reinserire la chiave.
-    @PostMapping("/{provider}/activate")
-    public AiController.AiStatusResponse activate(@PathVariable String provider) {
-        configService.activate(provider);
-        return aiController.status();
-    }
-
-    // Rimozione di una sola configurazione salvata.
-    @DeleteMapping("/{provider}")
-    public AiController.AiStatusResponse remove(@PathVariable String provider) {
-        configService.remove(provider);
         return aiController.status();
     }
 
@@ -83,7 +67,7 @@ public class AiAdminController {
             configService.audit("CONNECTION_TEST", "admin", candidate.provider(),
                     candidate.model(), "esito=" + kind);
             return new AiTestResponse(false, kind,
-                    ex.getMessage() + ". L'assistente resta con le regole locali.",
+                    ex.getMessage() + ". L'assistente resta in modalità rule-based.",
                     candidate.provider(), candidate.model());
         }
     }
@@ -100,12 +84,10 @@ public class AiAdminController {
             String model,
             @Size(max = 512, message = "Chiave API troppo lunga")
             String apiKey,
-            Boolean aggregateOnly,
-            Boolean activate
+            Boolean aggregateOnly
     ) {
         AiConfigService.SaveCommand toCommand() {
-            return new AiConfigService.SaveCommand(provider, endpoint, model, apiKey,
-                    aggregateOnly, activate == null || activate);
+            return new AiConfigService.SaveCommand(provider, endpoint, model, apiKey, aggregateOnly);
         }
     }
 
