@@ -188,23 +188,435 @@
   }
 }
 
-/* Stampa */
+/* Stampa / PDF del portafoglio (#88): documento A4 sobrio, solo questa vista.
+   La pagina nominata lascia intatte le altre viste; intestazioni e URL del
+   browser restano un'opzione del browser, segnalata nella nota a schermo. */
+
+.print-head {
+  display: none;
+}
+
+.result-print-hint {
+  margin-top: calc(-1 * var(--space-3));
+  max-width: 92ch;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-normal);
+  color: var(--text-tertiary);
+}
+
+@page tepo-portafoglio {
+  size: A4;
+  margin: 18mm 18mm 20mm;
+
+  @bottom-left {
+    content: "TEPO — Portafoglio proposto";
+    font-family: "Inter", "Segoe UI", system-ui, sans-serif;
+    font-size: 8.5pt;
+    color: #4c525a;
+  }
+
+  @bottom-right {
+    content: "Pagina " counter(page) " di " counter(pages);
+    font-family: "Inter", "Segoe UI", system-ui, sans-serif;
+    font-size: 8.5pt;
+    color: #4c525a;
+  }
+}
 
 @media print {
-  .page .page-head__actions {
+  /* Tema Chiara forzato e palette bianco/nero: gli indicatori si leggono
+     anche stampati in bianco e nero, senza dipendere dal colore. */
+  .result-page,
+  .main__inner:has(> .result-page) .provenance {
+    page: tepo-portafoglio;
+    color-scheme: light;
+    --surface-panel: #ffffff;
+    --surface-sunken: #ffffff;
+    --text-primary: #17191c;
+    --text-secondary: #33383e;
+    --text-tertiary: #4c525a;
+    --rule: #9a9a9a;
+    --rule-strong: #6f6f6f;
+    --accent: #33383e;
+    --accent-ink: #17191c;
+    --accent-quiet: #ffffff;
+    --ok: #17191c;
+    --ok-bg: #ffffff;
+    --warn: #17191c;
+    --warn-bg: #ffffff;
+    --crit: #17191c;
+    --crit-bg: #ffffff;
+    --info: #17191c;
+    --info-bg: #ffffff;
+    --chart-1: #33383e;
+    color: #17191c;
+    background: #ffffff;
+  }
+
+  /* Block, non flex: i pannelli lunghi si frammentano tra le pagine
+     senza lasciare mezza pagina vuota prima di una sezione. */
+  .result-page {
+    display: block;
+    font-size: 11px;
+  }
+
+  .result-page > * {
+    margin-bottom: 14px;
+  }
+
+  .result-page > *:last-child {
+    margin-bottom: 0;
+  }
+
+  .result-page .panel .stack {
+    display: block;
+  }
+
+  .result-page .panel .stack > * {
+    margin-bottom: 12px;
+  }
+
+  .result-page .panel .stack > *:last-child {
+    margin-bottom: 0;
+  }
+
+  /* Intestazione propria: logo vero, titolo del documento, snapshot. */
+  .result-page .print-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding-bottom: 8px;
+    border-bottom: 2px solid #17191c;
+  }
+
+  .result-page .print-head__brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .result-page .print-head__logo {
+    width: 36px;
+    height: 36px;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .result-page .print-head__word {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.15;
+  }
+
+  .result-page .print-head__word strong {
+    font-family: var(--font-display);
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+  }
+
+  .result-page .print-head__word span {
+    font-size: 9.5px;
+    color: #4c525a;
+  }
+
+  .result-page .print-head__meta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 1px;
+    font-size: 9.5px;
+    line-height: 1.35;
+    color: #33383e;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+
+  .result-page .print-head__meta > span:first-child {
+    font-size: 11px;
+    font-weight: 600;
+    color: #17191c;
+  }
+
+  /* Niente interfaccia: azioni, pulsanti, ricerca, filtri e nota a schermo. */
+  .result-page .page-head__actions,
+  .result-page .result-slot,
+  .result-page .result-print-hint,
+  .result-page .reason-explorer__head,
+  .result-page button,
+  .result-page input,
+  .result-page select,
+  .result-page textarea {
     display: none !important;
   }
 
-  .page .result-slot {
+  /* Titolo compatto: l'intestazione porta già il nome del documento. */
+  .result-page .page-head {
+    position: static;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #6f6f6f;
+    background: #ffffff;
+  }
+
+  .result-page .page-head__eyebrow {
     display: none;
   }
 
-  .page .reason-breakdown__item,
-  .page .panel {
+  .result-page .page-head h1 {
+    margin-top: 0;
+    font-size: 19pt;
+    line-height: 1.1;
+  }
+
+  .result-page .page-head__sub {
+    margin-top: 4px;
+    font-size: 11px;
+    color: #33383e;
+  }
+
+  .result-page .result-status {
+    margin-top: 8px;
+  }
+
+  .result-page .badge,
+  .result-page .chip {
+    color: #17191c;
+    background: #ffffff;
+    border-color: #6f6f6f;
+    white-space: normal;
+  }
+
+  .result-page .badge__dot {
+    background: #17191c;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .result-page .audit-strip {
+    gap: 6px 18px;
+    padding: 8px 10px;
+    background: #ffffff;
+    border-color: #9a9a9a;
+  }
+
+  .result-page .audit-strip__label {
+    color: #4c525a;
+  }
+
+  .result-page .audit-strip__value {
+    color: #17191c;
+  }
+
+  /* KPI su tre colonne, valori neri su bianco con bordi leggibili. */
+  .result-page .stat-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    background: #ffffff;
+    border-color: #9a9a9a;
     break-inside: avoid;
   }
 
-  .page .reason-explorer__filters {
-    display: none;
+  .result-page .stat {
+    padding: 8px 10px;
+    border-right-color: #c4c4c4;
+    border-bottom: 1px solid #c4c4c4;
+  }
+
+  .result-page .stat:nth-child(3n) {
+    border-right: 0;
+  }
+
+  .result-page .stat:nth-last-child(-n + 3) {
+    border-bottom: 0;
+  }
+
+  .result-page .stat__label,
+  .result-page .stat__hint,
+  .result-page .stat__unit {
+    color: #4c525a;
+  }
+
+  .result-page .stat__value {
+    font-size: 17px;
+    color: #17191c;
+  }
+
+  /* Una colonna: la tabella dei selezionati usa tutta la larghezza A4. */
+  .result-page .grid--sidebar {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .result-page .grid--sidebar > .stack {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 14px;
+  }
+
+  .result-page .panel {
+    background: #ffffff;
+    border-color: #9a9a9a;
+    break-inside: avoid;
+  }
+
+  /* I pannelli con tabella si spezzano tra le pagine, mai a metà riga. */
+  .result-page .panel:has(.table) {
+    break-inside: auto;
+  }
+
+  .result-page .panel__head {
+    min-height: 0;
+    padding: 7px 10px;
+    border-bottom-color: #c4c4c4;
+    break-after: avoid;
+  }
+
+  .result-page .panel__title {
+    font-size: 13px;
+  }
+
+  .result-page .panel__sub,
+  .result-page .panel__index {
+    color: #4c525a;
+  }
+
+  .result-page .panel__body {
+    padding: 10px;
+  }
+
+  .result-page .notice {
+    color: #17191c;
+    background: #ffffff;
+    border-color: #6f6f6f;
+  }
+
+  /* Tabelle: niente tagli orizzontali, intestazioni ripetute a ogni pagina. */
+  .result-page .table-wrap {
+    overflow: visible;
+    border-color: #9a9a9a;
+    background: #ffffff;
+  }
+
+  .result-page .table {
+    font-size: 10px;
+  }
+
+  .result-page .table caption {
+    padding: 5px 6px;
+    color: #33383e;
+    border-bottom-color: #c4c4c4;
+  }
+
+  .result-page .table thead {
+    display: table-header-group;
+  }
+
+  .result-page .table tfoot {
+    display: table-footer-group;
+  }
+
+  .result-page .table thead th {
+    position: static;
+    padding: 5px 6px;
+    color: #17191c;
+    background: #ececec;
+    border-bottom: 1px solid #6f6f6f;
+    white-space: normal;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .result-page .table tbody td,
+  .result-page .table tbody th {
+    padding: 5px 6px;
+    color: #17191c;
+    border-bottom-color: #c4c4c4;
+    overflow-wrap: break-word;
+  }
+
+  .result-page .table tbody tr {
+    break-inside: avoid;
+    background: #ffffff;
+  }
+
+  .result-page .table .cell-muted,
+  .result-page .table .mono,
+  .result-page .reason-explorer__id {
+    color: #33383e;
+  }
+
+  /* Gli ID restano interi: la colonna si allarga, il testo lungo va a capo. */
+  .result-page .table .mono {
+    white-space: nowrap;
+  }
+
+  /* Barre e meter: riempimento scuro pieno, leggibile in bianco e nero. */
+  .result-page .meter__track,
+  .result-page .bars__track {
+    background: #ffffff;
+    border-color: #6f6f6f;
+  }
+
+  .result-page .meter__fill,
+  .result-page .bars__fill {
+    background: #33383e;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .result-page .meter__head,
+  .result-page .meter__scale,
+  .result-page .bars__label {
+    color: #33383e;
+  }
+
+  .result-page .result-note {
+    color: #33383e;
+  }
+
+  .result-page .result-reason-intro {
+    color: #33383e;
+    font-size: 11px;
+  }
+
+  .result-page .reason-breakdown {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .result-page .reason-breakdown__item {
+    padding: 8px;
+    background: #ffffff;
+    border-color: #9a9a9a;
+    break-inside: avoid;
+  }
+
+  .result-page .reason-breakdown__desc {
+    color: #33383e;
+  }
+
+  .result-page .reason-explorer {
+    gap: 8px;
+  }
+
+  .result-page .reason-explorer__summary {
+    color: #33383e;
+  }
+
+  /* Provenienza dati in chiusura, sulla stessa pagina nominata. */
+  .main__inner:has(> .result-page) .provenance {
+    margin-top: 14px;
+    padding-top: 8px;
+    border-top-color: #9a9a9a;
+    font-size: 9px;
+    color: #33383e;
+  }
+
+  .main__inner:has(> .result-page) .provenance__dot {
+    background: #33383e;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
 }
