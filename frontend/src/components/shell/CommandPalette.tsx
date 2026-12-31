@@ -75,7 +75,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
         hint: 'Cambia materiale, non layout',
         group: 'Azioni',
         icon: theme === 'light' ? 'moon' : 'sun',
-        keywords: 'tema chiaro scuro dark light',
+        keywords: 'tema chiara scura chiaro scuro dark light',
         run: () => toggle()
       },
       {

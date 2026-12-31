@@ -265,6 +265,55 @@ samp {
   line-height: var(--lh-normal);
 }
 
+/* Stampa: forza il tema Chiaro e nasconde l'interfaccia dell'app */
+
+@media print {
+  html,
+  body {
+    background: #ffffff !important;
+    color: #17191c !important;
+  }
+
+  .band,
+  .rail,
+  .skip-link,
+  .no-print,
+  .toasts {
+    display: none !important;
+  }
+
+  .app__body {
+    display: block !important;
+  }
+
+  .main {
+    padding: 0 !important;
+    max-width: none !important;
+  }
+
+  .panel {
+    break-inside: avoid;
+    border-color: #a9a28f !important;
+    background: #ffffff !important;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  tr {
+    break-inside: avoid;
+  }
+
+  a {
+    text-decoration: none;
+  }
+
+  .page-head h1 {
+    font-size: 24pt;
+  }
+}
+
 /* Cambio tema: transizioni ordinarie soppresse, reveal circolare sobrio. */
 .theme-switching *,
 .theme-switching *::before,

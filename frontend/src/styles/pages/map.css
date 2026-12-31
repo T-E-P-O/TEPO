@@ -350,26 +350,31 @@
   gap: var(--space-2);
 }
 
-/* Filtri di stato: riga compatta sopra la mappa, fuori dall'area mappa.
-   La legenda resta solo nel pannello sotto la mappa: niente duplicato sopra. */
+/* Toolbar a pillola flottante sopra la mappa: filtri stato e legenda. */
 .map-toolbar {
+  position: absolute;
+  top: var(--space-3);
+  left: 50%;
+  z-index: 500;
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
   gap: var(--space-1);
-  padding: var(--space-2) var(--space-3);
-  overflow-x: auto;
-  scrollbar-width: thin;
+  max-width: calc(100% - 96px);
+  padding: var(--space-1);
   background: var(--surface-panel);
-  border-top: 1px solid var(--rule);
+  border: 1px solid var(--rule-strong);
+  border-radius: 999px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+  transform: translateX(-50%);
 }
 
 .map-toolbar__label {
-  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 0 var(--space-2) 0 0;
+  padding: 0 var(--space-2);
   font-size: var(--fs-xs);
   font-weight: 600;
   color: var(--text-secondary);
@@ -385,10 +390,9 @@
   font-weight: 600;
   color: var(--text-secondary);
   background: transparent;
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-chip);
+  border: 0;
+  border-radius: 999px;
   white-space: nowrap;
-  transition: background-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
 }
 
 .map-toolbar__btn:hover {
@@ -399,34 +403,39 @@
 .map-toolbar__btn[aria-pressed="true"] {
   color: var(--on-ink-solid);
   background: var(--ink-solid);
-  border-color: var(--ink-solid);
 }
 
-@media (pointer: coarse) {
-  .map-toolbar__btn {
-    min-height: 44px;
-  }
+.map-toolbar__legend {
+  flex-basis: 100%;
+  margin: var(--space-1) 0 0;
+  padding: var(--space-2) var(--space-3);
+  list-style: none;
+  font-size: var(--fs-xs);
+  color: var(--text-secondary);
+  border-top: 1px solid var(--rule);
 }
 
-/* Anteprima edificio: scheda solida sopra la mappa, azioni raggiungibili
-   in diagonale con hover intent. Solo token del design system. */
+.map-toolbar__legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 2px 0;
+}
+
+/* Hover card edificio: azioni raggiungibili in diagonale con hover intent. */
 .hover-card {
   position: fixed;
   z-index: 60;
-  width: min(264px, calc(100vw - 16px));
-  max-height: calc(100vh - 16px);
-  overflow-y: auto;
-  box-sizing: border-box;
+  width: 264px;
   display: flex;
   flex-direction: column;
   gap: 4px;
   padding: 12px;
-  color: var(--text-primary);
-  background: var(--surface-panel);
-  border: 1px solid var(--rule-strong);
+  background: var(--surface-raised);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
-  animation: hover-card-in var(--dur-1) var(--ease);
+  box-shadow: var(--shadow-pop);
+  animation: hover-card-in var(--dur-fast) var(--ease-out);
 }
 @keyframes hover-card-in {
   from { opacity: 0; transform: translateY(2px); }
@@ -436,39 +445,4 @@
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 6px;
-}
-.hover-card__actions .btn {
-  white-space: normal;
-  text-align: left;
-}
-
-/* Selettore livello base: riga compatta sotto i filtri, allineata a destra. */
-.map-layer-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-1);
-  padding: 0 var(--space-3) var(--space-2);
-  background: var(--surface-panel);
-}
-
-.map-toolbar__btn:disabled {
-  color: var(--text-tertiary);
-  background: transparent;
-  cursor: not-allowed;
-  opacity: 0.65;
-}
-
-.map-layer-notice {
-  padding: var(--space-2) var(--space-3) 0;
-  background: var(--surface-panel);
-}
-
-/* Livello Google sotto i pannelli Leaflet (marcatori e popup restano sopra);
-   attribuzione Google visibile in basso a sinistra. */
-.google-base-layer {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
 }

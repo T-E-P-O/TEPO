@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { CircleMarker, MapContainer, Popup, TileLayer, useMap } from 'react-leaflet';
 import { useSearchParams } from 'react-router-dom';
 import 'leaflet/dist/leaflet.css';
@@ -19,10 +19,8 @@ import {
 } from '../components/ui/primitives';
 import { Icon } from '../components/ui/Icon';
 import { BuildingDetails } from '../components/map/BuildingDetails';
-import { GoogleBaseLayer } from '../components/map/GoogleBaseLayer';
 import {
   DEFAULT_CENTER,
-  GOOGLE_MAPS_KEY,
   STATE_LEGEND,
   STATE_META,
   STATE_ORDER,
@@ -31,7 +29,7 @@ import {
   TILES,
   markerRadius
 } from '../lib/mapConfig';
-import type { BuildingRow, BuildingState, MapBaseLayer } from '../lib/mapConfig';
+import type { BuildingRow, BuildingState } from '../lib/mapConfig';
 import { formatNumber } from '../lib/format';
 import { selectedCountLabel } from '../lib/labels';
 import type { Building, InterventionOption } from '../types';
@@ -70,26 +68,6 @@ function MapController({ selectedBuilding }: { selectedBuilding: Building | null
   return null;
 }
 
-
-// Anteprima edificio: larghezza contenuta, flip a destra se a sinistra non
-// c'è spazio, clamp dentro il viewport con margine di 8px su ogni lato.
-export const HOVER_CARD_WIDTH = 264;
-const HOVER_EDGE = 8;
-
-export function hoverCardPosition(
-  anchor: { left: number; right: number; top: number },
-  viewport: { width: number; height: number },
-  cardHeight = 0
-): { top: number; left: number } {
-  const width = Math.min(HOVER_CARD_WIDTH, viewport.width - HOVER_EDGE * 2);
-  let left = anchor.left - width - 16;
-  if (left < HOVER_EDGE) left = anchor.right + 16;
-  left = Math.min(Math.max(HOVER_EDGE, left), Math.max(HOVER_EDGE, viewport.width - width - HOVER_EDGE));
-  const maxTop = Math.max(HOVER_EDGE, viewport.height - cardHeight - HOVER_EDGE);
-  const top = Math.min(Math.max(HOVER_EDGE, anchor.top), maxTop);
-  return { top, left };
-}
-
 const EMPTY_BUILDINGS: Building[] = [];
 const EMPTY_OPTIONS: InterventionOption[] = [];
 
@@ -104,25 +82,7 @@ export default function MapPage() {
   const [selectedId, setSelectedId] = useState<string | null>(searchParams.get('building'));
   const [menu, setMenu] = useState<ContextMenuState | null>(null);
   const [stateFilter, setStateFilter] = useState<BuildingState | 'all'>('all');
-  const [baseLayer, setBaseLayer] = useState<MapBaseLayer>(() =>
-    GOOGLE_MAPS_KEY && window.localStorage.getItem('tepo:map-layer') === 'google'
-      ? 'google'
-      : 'osm'
-  );
-  const [googleFailed, setGoogleFailed] = useState(false);
-  const chooseBaseLayer = (layer: MapBaseLayer) => {
-    setBaseLayer(layer);
-    if (layer === 'google') setGoogleFailed(false);
-    try {
-      window.localStorage.setItem('tepo:map-layer', layer);
-    } catch {
-      // localStorage può essere negato: la scelta vale per la sessione.
-    }
-  };
-  const onGoogleError = useCallback(() => {
-    setGoogleFailed(true);
-    setBaseLayer('osm');
-  }, []);
+  const [legendOpen, setLegendOpen] = useState(false);
   const { buildingItems } = useContextActions();
   const [hoverCard, setHoverCard] = useState<{ id: string; top: number; left: number } | null>(null);
   const hoverPanelRef = useRef<HTMLDivElement>(null);
@@ -131,35 +91,11 @@ export default function MapPage() {
     panelRef: hoverPanelRef,
     onActivate: (id, event) => {
       const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-      const pos = hoverCardPosition(rect, { width: window.innerWidth, height: window.innerHeight });
-      setHoverCard({ id, ...pos });
+      setHoverCard({ id, top: Math.max(8, rect.top), left: Math.max(8, rect.left - 280) });
     },
     onClose: () => setHoverCard(null)
   });
   const listRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
-
-  // Clamp verticale con l'altezza reale della scheda: mai fuori dal viewport.
-  useLayoutEffect(() => {
-    if (!hoverCard) return;
-    const node = hoverPanelRef.current;
-    if (!node) return;
-    const maxTop = Math.max(8, window.innerHeight - node.offsetHeight - 8);
-    const maxLeft = Math.max(8, window.innerWidth - node.offsetWidth - 8);
-    const top = Math.min(Math.max(8, hoverCard.top), maxTop);
-    const left = Math.min(Math.max(8, hoverCard.left), maxLeft);
-    if (top !== hoverCard.top || left !== hoverCard.left) {
-      setHoverCard({ ...hoverCard, top, left });
-    }
-  }, [hoverCard]);
-
-  useEffect(() => {
-    if (!hoverCard) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setHoverCard(null);
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [hoverCard]);
 
   const buildings = buildingsQuery.data ?? EMPTY_BUILDINGS;
   const options = interventionsQuery.data ?? EMPTY_OPTIONS;
@@ -315,72 +251,9 @@ export default function MapPage() {
           <div className="stack">
             <Panel
               title="Planimetria"
-              subtitle={`${baseLayer === 'google' ? 'Google Maps' : tiles.label} · edifici sul territorio di Trento`}
+              subtitle={`${tiles.label} · edifici sul territorio di Trento`}
               flush
             >
-              {!buildingsQuery.loading && rows.length > 0 && (
-                <div className="map-toolbar" role="toolbar" aria-label="Filtri di stato della mappa">
-                  <span className="map-toolbar__label">
-                    <Icon name="filter" size={13} /> Stato
-                  </span>
-                  <button
-                    type="button"
-                    className="map-toolbar__btn"
-                    aria-pressed={stateFilter === 'all'}
-                    onClick={() => setStateFilter('all')}
-                  >
-                    Tutti
-                  </button>
-                  {STATE_ORDER.map((state) => (
-                    <button
-                      key={state}
-                      type="button"
-                      className="map-toolbar__btn"
-                      aria-pressed={stateFilter === state}
-                      onClick={() => setStateFilter(state)}
-                    >
-                      {STATE_META[state].label}
-                    </button>
-                  ))}
-                </div>
-              )}
-              {!buildingsQuery.loading && rows.length > 0 && (
-                <div className="map-layer-row" role="group" aria-label="Livello base della mappa">
-                  <span className="map-toolbar__label map-toolbar__label--layer">
-                    <Icon name="layers" size={13} /> Livello
-                  </span>
-                  <button
-                    type="button"
-                    className="map-toolbar__btn"
-                    aria-pressed={baseLayer === 'osm'}
-                    onClick={() => chooseBaseLayer('osm')}
-                  >
-                    OpenStreetMap
-                  </button>
-                  <button
-                    type="button"
-                    className="map-toolbar__btn"
-                    aria-pressed={baseLayer === 'google'}
-                    disabled={!GOOGLE_MAPS_KEY}
-                    title={
-                      GOOGLE_MAPS_KEY
-                        ? 'Livello base Google Maps'
-                        : 'Google Maps non configurato: manca la chiave VITE_GOOGLE_MAPS_API_KEY'
-                    }
-                    onClick={() => chooseBaseLayer('google')}
-                  >
-                    Google Maps
-                  </button>
-                </div>
-              )}
-              {googleFailed && (
-                <div className="map-layer-notice">
-                  <Notice tone="warn" title="Google Maps non disponibile">
-                    Caricamento fallito o chiave rifiutata: è mostrato il livello
-                    OpenStreetMap.
-                  </Notice>
-                </div>
-              )}
               <div className="map-canvas" role="region" aria-label="Mappa degli edifici">
                 {buildingsQuery.loading ? (
                   <LoadingBlock rows={3} label="Caricamento edifici sulla mappa" />
@@ -398,21 +271,13 @@ export default function MapPage() {
                     className="map-canvas__leaflet"
                     style={{ height: "100%", width: "100%", minHeight: "520px" }}
                   >
-                    {baseLayer === 'google' && GOOGLE_MAPS_KEY ? (
-                      <GoogleBaseLayer
-                        apiKey={GOOGLE_MAPS_KEY}
-                        theme={theme}
-                        onError={onGoogleError}
-                      />
-                    ) : (
-                      <TileLayer
-                        key={`tile-${theme}`}
-                        url={tiles.url}
-                        attribution={tiles.attribution}
-                        className={tiles.className}
-                        maxZoom={19}
-                      />
-                    )}
+                    <TileLayer
+                      key={`tile-${theme}`}
+                      url={tiles.url}
+                      attribution={tiles.attribution}
+                      className={tiles.className}
+                      maxZoom={19}
+                    />
                     <MapController selectedBuilding={selectedRow?.building ?? null} />
                     {rows
                       .filter((row) => stateFilter === 'all' || row.state === stateFilter)
@@ -482,6 +347,53 @@ export default function MapPage() {
                       );
                     })}
                   </MapContainer>
+                )}
+                {!buildingsQuery.loading && rows.length > 0 && (
+                  <div className="map-toolbar" role="toolbar" aria-label="Filtri e legenda della mappa">
+                    <span className="map-toolbar__label">
+                      <Icon name="filter" size={13} /> Stato
+                    </span>
+                    <button
+                      type="button"
+                      className="map-toolbar__btn"
+                      aria-pressed={stateFilter === 'all'}
+                      onClick={() => setStateFilter('all')}
+                    >
+                      Tutti
+                    </button>
+                    {STATE_ORDER.map((state) => (
+                      <button
+                        key={state}
+                        type="button"
+                        className="map-toolbar__btn"
+                        aria-pressed={stateFilter === state}
+                        onClick={() => setStateFilter(state)}
+                      >
+                        {STATE_META[state].label}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      className="map-toolbar__btn"
+                      aria-expanded={legendOpen}
+                      onClick={() => setLegendOpen((value) => !value)}
+                    >
+                      <Icon name="layers" size={13} /> Legenda
+                    </button>
+                    {legendOpen && (
+                      <ul className="map-toolbar__legend" aria-label="Legenda degli stati">
+                        {STATE_ORDER.map((state) => (
+                          <li key={state}>
+                            <span
+                              className={`map-legend__swatch map-legend__swatch--${state}`}
+                              aria-hidden="true"
+                            />
+                            {STATE_META[state].label} · {STATE_LEGEND[state]}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
                 )}
               </div>
             </Panel>
