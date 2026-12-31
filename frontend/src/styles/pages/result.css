@@ -224,7 +224,7 @@
 }
 
 @media print {
-  /* Tema Chiara forzato e palette bianco/nero: gli indicatori si leggono
+  /* Tema Chiaro forzato e palette bianco/nero: gli indicatori si leggono
      anche stampati in bianco e nero, senza dipendere dal colore. */
   .result-page,
   .main__inner:has(> .result-page) .provenance {
