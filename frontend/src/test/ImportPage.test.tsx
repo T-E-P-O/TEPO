@@ -61,11 +61,27 @@ function renderPage() {
   );
 }
 
+const DATASETS_DEMO = {
+  activeDatasetId: 'demo',
+  datasets: [
+    {
+      id: 'demo',
+      name: 'Dataset demo',
+      provenance: 'SYNTHETIC',
+      synthetic: true,
+      active: true,
+      createdAt: null,
+      buildingCount: 100
+    }
+  ]
+};
+
 function csvHandler(preview: unknown, commit: unknown): FetchLike {
   return (input) => {
     const url = String(input);
     if (url.includes('/api/imports/buildings/validate')) return okJson(preview);
     if (url.includes('/api/imports/buildings/commit')) return okJson(commit);
+    if (url.includes('/api/imports/datasets')) return okJson(DATASETS_DEMO);
     return notOk('unexpected');
   };
 }
@@ -196,8 +212,92 @@ describe('ImportPage', () => {
     await userEvent.type(screen.getByLabelText(/Token amministratore/i), 'segreto');
     await loadExampleAndValidate();
 
-    expect(inits.length).toBeGreaterThan(0);
-    const headers = inits[0]?.headers as Record<string, string>;
+    const validateInit = inits.find((init) =>
+      String((init as RequestInit | undefined)?.body ?? '').includes('BLD-101')
+    );
+    expect(validateInit).toBeDefined();
+    const headers = validateInit?.headers as Record<string, string>;
     expect(headers['X-Admin-Token']).toBe('segreto');
+  });
+
+  it('lista import salvati: attiva dal menu, rimuove con conferma, torna alla demo', async () => {
+    const demo = DATASETS_DEMO.datasets[0];
+    const salvato = {
+      id: 'ds-1',
+      name: 'Edifici comunali',
+      provenance: 'REAL',
+      synthetic: false,
+      active: false,
+      createdAt: '2026-12-31T09:00:00Z',
+      buildingCount: 8
+    };
+    let state = { activeDatasetId: 'demo', datasets: [demo, salvato] };
+    const calls: string[] = [];
+    stubFetch((input, init) => {
+      const url = String(input);
+      const method = init?.method ?? 'GET';
+      calls.push(`${method} ${url}`);
+      if (url.endsWith('/api/imports/datasets') && method === 'GET') return okJson(state);
+      if (url.includes('/api/imports/datasets/ds-1/activate')) {
+        state = {
+          activeDatasetId: 'ds-1',
+          datasets: [
+            { ...demo, active: false },
+            { ...salvato, active: true }
+          ]
+        };
+        return okJson(state);
+      }
+      if (url.includes('/api/imports/datasets/demo/activate')) {
+        state = { activeDatasetId: 'demo', datasets: [demo, salvato] };
+        return okJson(state);
+      }
+      if (url.includes('/api/imports/datasets/ds-1') && method === 'DELETE') {
+        state = { activeDatasetId: 'demo', datasets: [demo] };
+        return okJson(state);
+      }
+      return notOk('unexpected');
+    });
+    renderPage();
+    await userEvent.type(screen.getByLabelText(/Token amministratore/i), 'segreto');
+    await userEvent.click(screen.getByRole('button', { name: /Aggiorna lista/i }));
+
+    expect(await screen.findByText('Edifici comunali')).toBeInTheDocument();
+    expect(screen.getByText('Dati reali autorizzati')).toBeInTheDocument();
+    expect(screen.getByText(/È attivo il dataset demo: dati sintetici/i)).toBeInTheDocument();
+    expect(screen.getByRole('table', { name: /Import salvati/i })).toBeInTheDocument();
+
+    await userEvent.selectOptions(screen.getByLabelText(/Dataset attivo/i), 'ds-1');
+    await waitFor(() => {
+      expect(screen.getByText(/Edifici comunali: dati reali autorizzati, 8 edifici/i)).toBeInTheDocument();
+    });
+    expect(calls.some((call) => call.includes('POST') && call.includes('ds-1/activate'))).toBe(true);
+
+    await userEvent.click(screen.getByRole('button', { name: /Torna alla demo/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/È attivo il dataset demo: dati sintetici/i)).toBeInTheDocument();
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: /^Rimuovi$/i }));
+    expect(screen.getByText(/Rimuovere Edifici comunali/i)).toBeInTheDocument();
+    expect(calls.some((call) => call.startsWith('DELETE'))).toBe(false);
+    await userEvent.click(screen.getByRole('button', { name: /Conferma rimozione/i }));
+    await waitFor(() => {
+      expect(screen.queryByText('Edifici comunali')).not.toBeInTheDocument();
+    });
+    expect(calls.some((call) => call.startsWith('DELETE'))).toBe(true);
+  });
+
+  it('dati reali: import bloccato finché manca la conferma di autorizzazione', async () => {
+    stubFetch(csvHandler(PREVIEW_OK, COMMIT));
+    renderPage();
+    await loadExampleAndValidate();
+    await userEvent.selectOptions(screen.getByLabelText(/Provenienza dati/i), 'REAL');
+    expect(screen.getByRole('button', { name: /Importa i record validi/i })).toBeDisabled();
+    expect(screen.getByText(/Conferma l.autorizzazione alla pubblicazione/i)).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByLabelText(/Confermo di avere l'autorizzazione a pubblicare/i)
+    );
+    expect(screen.getByRole('button', { name: /Importa i record validi/i })).toBeEnabled();
   });
 });
