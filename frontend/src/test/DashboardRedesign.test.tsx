@@ -99,7 +99,7 @@ const RUN = {
   runId: 'RUN-0001',
   scenarioId: 'SCN-DEMO',
   problemHash: 'abcdef0123456789abcdef',
-  snapshotId: 'SNAP-01',
+  snapshotId: 'SCN-DEMO@1',
   objective: 'ENERGY_SAVING',
   budgetCents: 100000000,
   totalInvestmentCents: 80000000,
@@ -114,6 +114,8 @@ const RUN = {
   selectedOptionsJson: '["OPT-001"]',
   excludedOptionsJson: '[]',
   explanationsJson: '[]',
+  candidatesJson: '[]',
+  catalogRevision: 1,
   createdAt: '2026-10-19T09:00:00Z'
 };
 
