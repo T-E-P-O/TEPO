@@ -1,9 +1,9 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
 import { BarList } from '../components/charts';
 import { ReasonExplorer, toChipTone } from '../components/result/ReasonExplorer';
-import { Icon } from '../components/ui/Icon';
+import { Icon, IconSwap } from '../components/ui/Icon';
 import {
   Badge,
   Chip,
@@ -57,6 +57,7 @@ export default function ResultPage() {
   const session = useSession();
   const navigate = useNavigate();
   const toast = useToast();
+  const [justSaved, setJustSaved] = useState<'A' | 'B' | null>(null);
   const optionsQuery = useAsyncData(() => fetchInterventions(), []);
   const buildingsQuery = useAsyncData(() => fetchBuildings(), []);
 
@@ -104,6 +105,8 @@ export default function ResultPage() {
     const name = slot === 'A' ? 'Scenario A' : 'Scenario B';
     const occupied = slot === 'A' ? session.scenarioA : session.scenarioB;
     saveAsScenario(slot, name, payload, result);
+    setJustSaved(slot);
+    window.setTimeout(() => setJustSaved(null), 1600);
     toast.push({
       kind: 'ok',
       title: `${name} salvato`,
@@ -145,7 +148,7 @@ export default function ResultPage() {
               </Chip>
               <button
                 type="button"
-                className="btn btn--secondary btn--sm"
+                className={`btn btn--secondary btn--sm${justSaved === 'A' ? ' btn--confirm-pulse' : ''}`}
                 title={
                   session.scenarioA
                     ? 'Sostituisci lo scenario salvato nello slot A'
@@ -153,8 +156,8 @@ export default function ResultPage() {
                 }
                 onClick={() => saveSlot('A')}
               >
-                <Icon name={session.scenarioA ? 'bookmark-check' : 'bookmark'} size={13} />
-                Salva in A
+                <IconSwap name={justSaved === 'A' || session.scenarioA ? 'bookmark-check' : 'bookmark'} size={13} />
+                {justSaved === 'A' ? 'Salvato in A' : 'Salva in A'}
               </button>
             </span>
             <span className="result-slot">
@@ -163,7 +166,7 @@ export default function ResultPage() {
               </Chip>
               <button
                 type="button"
-                className="btn btn--secondary btn--sm"
+                className={`btn btn--secondary btn--sm${justSaved === 'B' ? ' btn--confirm-pulse' : ''}`}
                 title={
                   session.scenarioB
                     ? 'Sostituisci lo scenario salvato nello slot B'
@@ -171,8 +174,8 @@ export default function ResultPage() {
                 }
                 onClick={() => saveSlot('B')}
               >
-                <Icon name={session.scenarioB ? 'bookmark-check' : 'bookmark'} size={13} />
-                Salva in B
+                <IconSwap name={justSaved === 'B' || session.scenarioB ? 'bookmark-check' : 'bookmark'} size={13} />
+                {justSaved === 'B' ? 'Salvato in B' : 'Salva in B'}
               </button>
             </span>
             <button

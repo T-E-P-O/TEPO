@@ -99,27 +99,91 @@ function jsonBody(body: unknown): RequestInit {
 
 // Catalogo
 
+// Prefetch sobrio del catalogo: la risposta prefetched si consuma una
+// volta, le richieste simultanee si deduplicano, nessuna cache lunga.
+const prefetched = new Map<string, { at: number; promise: Promise<unknown> }>();
+const inFlight = new Map<string, Promise<unknown>>();
+const PREFETCH_TTL_MS = 30_000;
+
+function cached<T>(key: string, load: () => Promise<T>): Promise<T> {
+  const hit = prefetched.get(key);
+  if (hit && Date.now() - hit.at < PREFETCH_TTL_MS) {
+    prefetched.delete(key);
+    return hit.promise as Promise<T>;
+  }
+  const flying = inFlight.get(key);
+  if (flying) return flying as Promise<T>;
+  const promise = load().finally(() => inFlight.delete(key));
+  inFlight.set(key, promise);
+  return promise;
+}
+
+function prefetch<T>(key: string, load: () => Promise<T>): void {
+  if (prefetched.has(key) || inFlight.has(key)) return;
+  const promise = load().catch((error) => {
+    prefetched.delete(key);
+    throw error;
+  });
+  prefetched.set(key, { at: Date.now(), promise });
+}
+
 export function fetchBuildings(): Promise<Building[]> {
-  return request<Building[]>(`${BASE}/buildings`, {}, { errorPrefix: 'Errore caricamento edifici' });
+  return cached('buildings', () =>
+    request<Building[]>(`${BASE}/buildings`, {}, { errorPrefix: 'Errore caricamento edifici' })
+  );
 }
 
 export function fetchInterventions(buildingId?: string): Promise<InterventionOption[]> {
   const query = buildingId ? `?buildingId=${encodeURIComponent(buildingId)}` : '';
-  return request<InterventionOption[]>(`${BASE}/interventions${query}`, {}, {
-    errorPrefix: 'Errore caricamento interventi'
-  });
+  return cached(`interventions${query}`, () =>
+    request<InterventionOption[]>(`${BASE}/interventions${query}`, {}, {
+      errorPrefix: 'Errore caricamento interventi'
+    })
+  );
 }
 
 export function fetchInterventionTypes(): Promise<InterventionType[]> {
-  return request<InterventionType[]>(`${BASE}/intervention-types`, {}, {
-    errorPrefix: 'Errore caricamento tipologie'
-  });
+  return cached('types', () =>
+    request<InterventionType[]>(`${BASE}/intervention-types`, {}, {
+      errorPrefix: 'Errore caricamento tipologie'
+    })
+  );
 }
 
 export function fetchMapBuildings(): Promise<Building[]> {
-  return request<Building[]>(`${BASE}/map/buildings`, {}, {
-    errorPrefix: 'Errore caricamento mappa'
-  });
+  return cached('map', () =>
+    request<Building[]>(`${BASE}/map/buildings`, {}, {
+      errorPrefix: 'Errore caricamento mappa'
+    })
+  );
+}
+
+// Prefetch dei dati di catalogo della sezione verso cui si sta andando.
+export function prefetchRoute(pathname: string): void {
+  if (pathname === '/buildings' || pathname === '/') {
+    prefetch('buildings', () =>
+      request<Building[]>(`${BASE}/buildings`, {}, { errorPrefix: 'Errore caricamento edifici' })
+    );
+  }
+  if (pathname === '/interventions' || pathname === '/scenario' || pathname === '/') {
+    prefetch('interventions', () =>
+      request<InterventionOption[]>(`${BASE}/interventions`, {}, {
+        errorPrefix: 'Errore caricamento interventi'
+      })
+    );
+    prefetch('types', () =>
+      request<InterventionType[]>(`${BASE}/intervention-types`, {}, {
+        errorPrefix: 'Errore caricamento tipologie'
+      })
+    );
+  }
+  if (pathname === '/map') {
+    prefetch('map', () =>
+      request<Building[]>(`${BASE}/map/buildings`, {}, {
+        errorPrefix: 'Errore caricamento mappa'
+      })
+    );
+  }
 }
 
 // Ottimizzazione

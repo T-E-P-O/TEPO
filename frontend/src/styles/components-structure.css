@@ -425,3 +425,80 @@
   background: var(--accent);
   flex-shrink: 0;
 }
+
+.rail__toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: auto;
+  padding: 9px var(--space-4) 9px 14px;
+  color: var(--text-secondary);
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--rule);
+  font-size: var(--fs-sm);
+  text-align: left;
+}
+
+.rail__toggle:hover {
+  color: var(--text-primary);
+  background: var(--surface-sunken);
+}
+
+.rail__toggle svg {
+  transform: rotate(-90deg);
+}
+
+.rail--collapsed .rail__toggle svg {
+  transform: rotate(90deg);
+}
+
+.rail__session {
+  margin-top: 0;
+}
+
+html.rail-collapsed {
+  --rail-w: 64px;
+}
+
+.rail--collapsed .rail__group-label,
+.rail--collapsed .rail__text,
+.rail--collapsed .rail__num,
+.rail--collapsed .rail__session {
+  display: none;
+}
+
+.rail--collapsed .rail__link,
+.rail--collapsed .rail__toggle {
+  justify-content: center;
+  padding: 11px 0;
+}
+
+/* Intestazione di pagina sticky che si compatta allo scroll. */
+.page-head {
+  position: sticky;
+  top: var(--band-h);
+  z-index: 25;
+  background: var(--surface-page);
+  transition: padding var(--dur-2) var(--ease);
+}
+
+.page-head h1 {
+  transition: font-size var(--dur-2) var(--ease);
+}
+
+html.scrolled .page-head {
+  align-items: center;
+  padding-top: var(--space-2);
+  padding-bottom: var(--space-2);
+}
+
+html.scrolled .page-head h1 {
+  margin-top: 0;
+  font-size: var(--fs-lg);
+}
+
+html.scrolled .page-head__eyebrow,
+html.scrolled .page-head__sub {
+  display: none;
+}

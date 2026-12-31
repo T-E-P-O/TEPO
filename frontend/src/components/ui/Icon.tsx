@@ -378,3 +378,13 @@ export function Icon({ name, size = 16, className, title }: IconProps) {
     </svg>
   );
 }
+
+// Cambio icona di stato: crossfade con scala sobria, interrompibile per
+// costruzione (il nuovo stato sostituisce subito il precedente).
+export function IconSwap({ name, size = 16, className }: { name: IconName; size?: number; className?: string }) {
+  return (
+    <span className={`icon-swap${className ? ` ${className}` : ''}`} aria-hidden="true">
+      <Icon key={name} name={name} size={size} className="icon-swap__icon" />
+    </span>
+  );
+}

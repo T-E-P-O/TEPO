@@ -258,7 +258,7 @@ samp {
   line-height: var(--lh-normal);
 }
 
-/* Stampa: forza il registro Relazione e nasconde l'interfaccia dell'app */
+/* Stampa: forza il tema Chiara e nasconde l'interfaccia dell'app */
 
 @media print {
   html,
@@ -305,4 +305,25 @@ samp {
   .page-head h1 {
     font-size: 24pt;
   }
+}
+
+/* Cambio tema: transizioni ordinarie soppresse, reveal circolare sobrio. */
+.theme-switching *,
+.theme-switching *::before,
+.theme-switching *::after {
+  transition: none !important;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-new(root) {
+  z-index: 1;
+}
+
+::view-transition-old(root) {
+  z-index: 0;
 }
