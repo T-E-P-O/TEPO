@@ -328,3 +328,24 @@
     max-height: 340px;
   }
 }
+
+.map-list__row {
+  display: flex;
+  align-items: stretch;
+}
+
+.map-list__row .map-list__item {
+  flex: 1;
+  min-width: 0;
+}
+
+.map-list__row .menu-button {
+  align-self: center;
+  flex-shrink: 0;
+}
+
+.map-popup__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
