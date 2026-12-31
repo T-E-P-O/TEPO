@@ -153,6 +153,14 @@ Decisione per la demo su https://tepo.onrender.com (dati sintetici dichiarati), 
 - **Scritture del catalogo protette:** import CSV, creazione di edifici e interventi e metodi `PUT`/`PATCH`/`DELETE` richiedono l'intestazione `X-Admin-Token` con il token da variabile d'ambiente `TEPO_ADMIN_TOKEN`. Senza token configurato sul server le scritture sono disabilitate (fail-closed): un visitatore non può svuotare né alterare il catalogo.
 - **Letture e calcolo pubblici:** consultazione, ottimizzazione, analisi di sensibilità e proposta AI restano pubbliche perché servono alla valutazione e non modificano il catalogo.
 
+## Contratto API (`oas3.yaml`)
+
+- **Specifica versionata:** [`oas3.yaml`](oas3.yaml) nella radice del repository è il contratto OpenAPI 3 spec-first: 20 endpoint degli 8 controller API, con esempi tratti dal dataset demo sintetico (edifici `BLD-*`, interventi `OPT-*`).
+- **Autenticazione:** le scritture del catalogo (import CSV, creazione di edifici e interventi, `PUT`/`DELETE`) dichiarano lo schema di sicurezza `adminToken` (intestazione `X-Admin-Token`); letture, ottimizzazione, sensibilità e proposta AI sono pubbliche.
+- **Errori:** risposte `400`/`401`/`403`/`404`/`500` dichiarate per operazione; gli errori applicativi sono `ProblemDetail` RFC 7807 (`application/problem+json`).
+- **Anti-drift:** `OpenApiContractTest` (eseguito da `mvn test` in CI) confronta operazioni, risposte, sicurezza e schemi di `oas3.yaml` con la specifica generata a runtime da springdoc: se un endpoint cambia senza aggiornare `oas3.yaml`, il test fallisce. In CI la specifica generata viene anche esportata come artefatto `oas3` per il confronto visivo.
+- **Deliverable:** `oas3.yaml` va riferito in D2/D3 come specifica di consegna (allineamento documentazione API: D2#3).
+
 ---
 
 ## Verifica e Test
