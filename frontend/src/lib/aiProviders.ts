@@ -1,4 +1,7 @@
 // Preset provider OpenAI-compatibili: endpoint bloccato lato server sul preset.
+// Lista modelli curata a mano dalla documentazione pubblica dei provider,
+// verificata il 2026-12-31: non è esaustiva e i nomi possono cambiare;
+// la voce "Altro / personalizzato" accetta qualsiasi nome modello.
 export type AiProviderPreset = {
   id: string;
   label: string;
@@ -15,7 +18,7 @@ export const AI_PROVIDERS: AiProviderPreset[] = [
     endpoint: 'https://openrouter.ai/api/v1',
     keyRequired: true,
     keyUrl: 'https://openrouter.ai/keys',
-    modelSuggestions: ['openai/gpt-4o-mini']
+    modelSuggestions: ['openai/gpt-4o-mini', 'meta-llama/llama-3.3-70b-instruct']
   },
   {
     id: 'openai',
@@ -23,7 +26,7 @@ export const AI_PROVIDERS: AiProviderPreset[] = [
     endpoint: 'https://api.openai.com/v1',
     keyRequired: true,
     keyUrl: 'https://platform.openai.com/api-keys',
-    modelSuggestions: ['gpt-4o-mini']
+    modelSuggestions: ['gpt-4o-mini', 'gpt-4o']
   },
   {
     id: 'anthropic',
@@ -39,7 +42,7 @@ export const AI_PROVIDERS: AiProviderPreset[] = [
     endpoint: 'https://generativelanguage.googleapis.com/v1beta/openai',
     keyRequired: true,
     keyUrl: 'https://aistudio.google.com/apikey',
-    modelSuggestions: ['gemini-2.5-flash']
+    modelSuggestions: ['gemini-2.5-flash', 'gemini-2.5-pro']
   },
   {
     id: 'mistral',
@@ -47,7 +50,7 @@ export const AI_PROVIDERS: AiProviderPreset[] = [
     endpoint: 'https://api.mistral.ai/v1',
     keyRequired: true,
     keyUrl: 'https://console.mistral.ai/api-keys',
-    modelSuggestions: ['mistral-small-latest']
+    modelSuggestions: ['mistral-small-latest', 'mistral-medium-latest']
   },
   {
     id: 'groq',
@@ -55,7 +58,7 @@ export const AI_PROVIDERS: AiProviderPreset[] = [
     endpoint: 'https://api.groq.com/openai/v1',
     keyRequired: true,
     keyUrl: 'https://console.groq.com/keys',
-    modelSuggestions: ['llama-3.3-70b-versatile']
+    modelSuggestions: ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant']
   },
   {
     id: 'deepseek',
@@ -63,14 +66,14 @@ export const AI_PROVIDERS: AiProviderPreset[] = [
     endpoint: 'https://api.deepseek.com/v1',
     keyRequired: true,
     keyUrl: 'https://platform.deepseek.com/api_keys',
-    modelSuggestions: ['deepseek-chat']
+    modelSuggestions: ['deepseek-chat', 'deepseek-reasoner']
   },
   {
     id: 'ollama',
     label: 'Ollama (locale)',
     endpoint: 'http://localhost:11434/v1',
     keyRequired: false,
-    modelSuggestions: ['llama3.1']
+    modelSuggestions: ['llama3.1', 'qwen2.5', 'mistral']
   },
   {
     id: 'custom',
@@ -84,3 +87,8 @@ export const AI_PROVIDERS: AiProviderPreset[] = [
 export function aiProvider(id: string | null | undefined): AiProviderPreset {
   return AI_PROVIDERS.find((p) => p.id === id) ?? AI_PROVIDERS[0];
 }
+
+export const AI_MODELS_CURATED_AT = '31 dicembre 2026';
+export const AI_MODELS_SOURCE =
+  'documentazione pubblica dei provider, lista curata e non esaustiva';
+export const CUSTOM_MODEL_VALUE = '__altro__';

@@ -140,8 +140,9 @@ export type StoredScenario = {
 // Assistente AI
 
 export type ScenarioProposalDto = {
-  budgetCents: number;
-  objective: Objective;
+  // null = mancante da chiedere: nessun default presentato come proposta.
+  budgetCents: number | null;
+  objective: Objective | null;
   candidateOptionIds: string[];
   explanation: string;
   source: ScenarioProposalSource;
@@ -163,6 +164,18 @@ export type AiStatus = {
   aggregateOnly: boolean;
   masterKeyConfigured: boolean;
   adminWriteEnabled: boolean;
+  savedConfigs: AiSavedConfig[];
+};
+
+// Configurazione provider salvata: mai la chiave, solo stato e ultime 4 cifre.
+export type AiSavedConfig = {
+  provider: string;
+  endpoint: string;
+  model: string;
+  keyConfigured: boolean;
+  keyLast4: string | null;
+  aggregateOnly: boolean;
+  active: boolean;
 };
 
 export type AiConfigPayload = {
@@ -172,6 +185,17 @@ export type AiConfigPayload = {
   // Assente = invariata, stringa vuota = rimozione. Mai persistita nel browser.
   apiKey?: string;
   aggregateOnly: boolean;
+  activate: boolean;
+};
+
+export type AiExplanation = {
+  answer: string;
+  source: ScenarioProposalSource;
+  runId: string;
+  snapshotId: string | null;
+  citedOptionIds: string[];
+  warnings: string[];
+  dataNotice: string;
 };
 
 export type AiTestResult = {
