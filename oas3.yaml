@@ -1,5 +1,5 @@
 # TEPO - specifica OpenAPI 3 del contratto API (spec-first, versionata nel repository).
-# Copre i 20 endpoint degli 8 controller API. Esempi tratti dal dataset demo sintetico.
+# Copre i 22 endpoint dei 9 controller API. Esempi tratti dal dataset demo sintetico.
 # Allineamento col runtime verificato in CI da OpenApiContractTest (drift = test rosso);
 # la specifica generata da springdoc e esportata in CI come artefatto "oas3" per confronto.
 openapi: 3.0.1
@@ -72,6 +72,96 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AiStatusResponse'
+        '500':
+          description: Errore interno
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/admin/ai-config:
+    put:
+      tags:
+      - Assistente AI
+      summary: Salva impostazioni AI, chiave write-only (token amministratore)
+      operationId: saveAiConfig
+      security:
+      - adminToken: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiConfigRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiStatusResponse'
+        '400':
+          description: Richiesta non valida
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: Token amministratore mancante o errato
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: Scrittura disabilitata, token amministratore non configurato sul server
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: Errore interno
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/admin/ai-config/test:
+    post:
+      tags:
+      - Assistente AI
+      summary: Verifica connessione al provider AI (token amministratore)
+      operationId: testAiConfig
+      security:
+      - adminToken: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiConfigRequest'
+        required: false
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiTestResponse'
+        '400':
+          description: Richiesta non valida
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: Token amministratore mancante o errato
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: Scrittura disabilitata, token amministratore non configurato sul server
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
         '500':
           description: Errore interno
           content:
@@ -718,6 +808,28 @@ components:
           maxLength: 2000
           minLength: 1
           type: string
+    AiConfigRequest:
+      required:
+      - provider
+      - model
+      type: object
+      properties:
+        provider:
+          type: string
+          maxLength: 64
+        endpoint:
+          type: string
+          maxLength: 512
+        model:
+          type: string
+          maxLength: 256
+        apiKey:
+          type: string
+          format: password
+          maxLength: 512
+          description: Write-only, mai restituita. Assente = invariata, vuota = rimozione.
+        aggregateOnly:
+          type: boolean
     AiStatusResponse:
       type: object
       properties:
@@ -729,6 +841,41 @@ components:
           type: array
           items:
             type: string
+        provider:
+          type: string
+        model:
+          type: string
+        endpoint:
+          type: string
+        keyConfigured:
+          type: boolean
+        keyLast4:
+          type: string
+        configSource:
+          type: string
+          enum:
+          - env
+          - db
+          - none
+        aggregateOnly:
+          type: boolean
+        masterKeyConfigured:
+          type: boolean
+        adminWriteEnabled:
+          type: boolean
+    AiTestResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        kind:
+          type: string
+        message:
+          type: string
+        provider:
+          type: string
+        model:
+          type: string
     Building:
       type: object
       properties:

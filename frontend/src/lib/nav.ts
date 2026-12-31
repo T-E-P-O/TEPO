@@ -84,6 +84,18 @@ export const NAV_GROUPS: NavGroup[] = [
         description: 'Validazione e importazione di edifici da CSV.'
       }
     ]
+  },
+  {
+    label: 'Amministrazione',
+    items: [
+      {
+        to: '/ai-settings',
+        label: 'Impostazioni AI',
+        title: 'Impostazioni AI',
+        number: '10',
+        description: 'Provider LLM, chiave API lato server e mascheramento dati.'
+      }
+    ]
   }
 ];
 

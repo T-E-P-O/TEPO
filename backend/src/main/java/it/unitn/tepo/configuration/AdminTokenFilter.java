@@ -35,7 +35,7 @@ public class AdminTokenFilter extends OncePerRequestFilter {
     public AdminTokenFilter(@Value("${tepo.admin.token:}") String adminToken) {
         this.adminToken = adminToken == null ? "" : adminToken.trim();
         if (this.adminToken.isEmpty()) {
-            log.warn("TEPO_ADMIN_TOKEN non configurato: import e metodi distruttivi disabilitati");
+            log.warn("TEPO_ADMIN_TOKEN non configurato: import, impostazioni admin e metodi distruttivi disabilitati");
         }
     }
 
@@ -64,6 +64,9 @@ public class AdminTokenFilter extends OncePerRequestFilter {
         String path = request.getRequestURI();
         if (path == null || !path.startsWith("/api/")) {
             return false;
+        }
+        if (path.startsWith("/api/admin/")) {
+            return true;
         }
         if (DESTRUCTIVE_METHODS.contains(request.getMethod())) {
             return true;

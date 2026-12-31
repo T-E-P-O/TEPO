@@ -37,7 +37,9 @@ public class OpenApiConfig {
             "DELETE /api/buildings/{id}",
             "POST /api/interventions",
             "POST /api/imports/buildings/validate",
-            "POST /api/imports/buildings/commit");
+            "POST /api/imports/buildings/commit",
+            "PUT /api/admin/ai-config",
+            "POST /api/admin/ai-config/test");
 
     private static final Map<String, String> OPERATION_IDS = Map.ofEntries(
             Map.entry("GET /api/buildings", "listBuildings"),
@@ -55,6 +57,8 @@ public class OpenApiConfig {
             Map.entry("POST /api/sensitivity/{scenarioId}/budget", "budgetSensitivity"),
             Map.entry("POST /api/ai/propose", "proposeScenario"),
             Map.entry("GET /api/ai/status", "aiStatus"),
+            Map.entry("PUT /api/admin/ai-config", "saveAiConfig"),
+            Map.entry("POST /api/admin/ai-config/test", "testAiConfig"),
             Map.entry("POST /api/imports/buildings/validate", "validateBuildingImport"),
             Map.entry("POST /api/imports/buildings/commit", "commitBuildingImport"),
             Map.entry("GET /api/runs", "listRuns"),
@@ -77,6 +81,8 @@ public class OpenApiConfig {
             Map.entry("POST /api/sensitivity/{scenarioId}/budget", "Analisi di sensibilità sul budget"),
             Map.entry("POST /api/ai/propose", "Propone uno scenario da testo libero (revisione umana)"),
             Map.entry("GET /api/ai/status", "Stato dell'integrazione AI"),
+            Map.entry("PUT /api/admin/ai-config", "Salva impostazioni AI, chiave write-only (token amministratore)"),
+            Map.entry("POST /api/admin/ai-config/test", "Verifica connessione al provider AI (token amministratore)"),
             Map.entry("POST /api/imports/buildings/validate", "Valida un CSV di edifici senza scrivere (token amministratore)"),
             Map.entry("POST /api/imports/buildings/commit", "Importa un CSV di edifici (token amministratore)"),
             Map.entry("GET /api/runs", "Elenca i run di ottimizzazione (audit)"),
@@ -90,6 +96,7 @@ public class OpenApiConfig {
             "scenario-controller", "Scenari",
             "sensitivity-controller", "Sensibilità",
             "ai-controller", "Assistente AI",
+            "ai-admin-controller", "Assistente AI",
             "import-controller", "Importazione",
             "audit-controller", "Audit");
 

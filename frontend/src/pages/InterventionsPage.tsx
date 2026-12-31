@@ -39,6 +39,26 @@ import '../styles/pages/interventions.css';
 type StatusFilter = 'all' | 'selected' | 'excluded' | 'notEvaluated';
 type ScenarioStatus = 'selected' | 'excluded' | 'notEvaluated';
 
+type CostFilter =
+  | { kind: 'empty' }
+  | { kind: 'valid'; cents: number }
+  | { kind: 'invalid' };
+
+// Importo in euro non negativo: cifre con decimali facoltativi (virgola o
+// punto). Segni, lettere o separatori ripetuti sono invalidi, non «nessun
+// filtro»: con type="number" il browser li riduceva a stringa vuota e la
+// ricerca mostrava tutti gli interventi.
+function parseCostFilter(raw: string): CostFilter {
+  const value = raw.trim();
+  if (value === '') return { kind: 'empty' };
+  if (!/^(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(value)) return { kind: 'invalid' };
+  const cents = Number(value.replace(',', '.')) * 100;
+  if (!Number.isFinite(cents)) return { kind: 'invalid' };
+  return { kind: 'valid', cents };
+}
+
+const COST_FILTER_ERROR = 'Inserisci un importo valido, maggiore o uguale a 0 (solo cifre).';
+
 type InterventionRow = {
   id: string;
   buildingId: string;
@@ -151,17 +171,25 @@ export default function InterventionsPage() {
     [rows]
   );
 
+  const costMinFilter = parseCostFilter(costMin);
+  const costMaxFilter = parseCostFilter(costMax);
+  const costFilterInvalid =
+    costMinFilter.kind === 'invalid' || costMaxFilter.kind === 'invalid';
+
   const filtered = useMemo(() => {
+    // Con un importo invalido nessun risultato è attendibile: lista vuota ed
+    // errore sul campo, mai l'elenco completo come se il filtro non ci fosse.
+    if (costFilterInvalid) return [];
     const term = query.trim().toLowerCase();
-    const minCents = costMin.trim() === '' ? null : Number(costMin) * 100;
-    const maxCents = costMax.trim() === '' ? null : Number(costMax) * 100;
+    const minCents = costMinFilter.kind === 'valid' ? costMinFilter.cents : null;
+    const maxCents = costMaxFilter.kind === 'valid' ? costMaxFilter.cents : null;
     return rows.filter((row) => {
       if (buildingFilter && row.buildingId !== buildingFilter) return false;
       if (typeFilter && row.interventionTypeId !== typeFilter) return false;
-      if (minCents !== null && Number.isFinite(minCents) && row.investmentCostCents < minCents) {
+      if (minCents !== null && row.investmentCostCents < minCents) {
         return false;
       }
-      if (maxCents !== null && Number.isFinite(maxCents) && row.investmentCostCents > maxCents) {
+      if (maxCents !== null && row.investmentCostCents > maxCents) {
         return false;
       }
       if (!matchesStatusFilter(row.status, statusFilter)) return false;
@@ -304,28 +332,46 @@ export default function InterventionsPage() {
             </select>
           </Field>
 
-          <Field label="Costo minimo (EUR)" htmlFor="interventions-cost-min">
+          <Field
+            label="Costo minimo (EUR)"
+            htmlFor="interventions-cost-min"
+            error={costMinFilter.kind === 'invalid' ? COST_FILTER_ERROR : undefined}
+          >
             <input
               id="interventions-cost-min"
               className="input"
-              type="number"
-              min={0}
-              step={100}
+              type="text"
+              inputMode="decimal"
+              autoComplete="off"
+              spellCheck={false}
               value={costMin}
               placeholder="Nessun minimo"
+              aria-invalid={costMinFilter.kind === 'invalid' ? true : undefined}
+              aria-describedby={
+                costMinFilter.kind === 'invalid' ? 'interventions-cost-min-error' : undefined
+              }
               onChange={(event) => setCostMin(event.target.value)}
             />
           </Field>
 
-          <Field label="Costo massimo (EUR)" htmlFor="interventions-cost-max">
+          <Field
+            label="Costo massimo (EUR)"
+            htmlFor="interventions-cost-max"
+            error={costMaxFilter.kind === 'invalid' ? COST_FILTER_ERROR : undefined}
+          >
             <input
               id="interventions-cost-max"
               className="input"
-              type="number"
-              min={0}
-              step={100}
+              type="text"
+              inputMode="decimal"
+              autoComplete="off"
+              spellCheck={false}
               value={costMax}
               placeholder="Nessun massimo"
+              aria-invalid={costMaxFilter.kind === 'invalid' ? true : undefined}
+              aria-describedby={
+                costMaxFilter.kind === 'invalid' ? 'interventions-cost-max-error' : undefined
+              }
               onChange={(event) => setCostMax(event.target.value)}
             />
           </Field>
@@ -399,7 +445,9 @@ export default function InterventionsPage() {
                     </button>
                   }
                 >
-                  Prova ad allargare l&apos;intervallo di costo o a rimuovere lo stato selezionato.
+                  {costFilterInvalid
+                    ? 'Correggi l’importo di costo evidenziato per riprendere la ricerca.'
+                    : 'Prova ad allargare l’intervallo di costo o a rimuovere lo stato selezionato.'}
                 </EmptyState>
               ) : (
                 <EmptyState title="Nessun intervento in catalogo" icon="layers">

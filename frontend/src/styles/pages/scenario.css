@@ -233,6 +233,14 @@
   border-left: 3px dashed var(--accent);
 }
 
+/* Il badge di stato («Modalità locale») resta dentro il pannello anche in
+   colonna stretta: va a capo invece di fuoriuscire dal bordo. */
+.ai-memo .badge {
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+}
+
 .ai-memo__body {
   display: flex;
   flex-direction: column;

@@ -16,42 +16,40 @@ import java.net.http.HttpClient;
 import java.net.http.HttpClient.Redirect;
 import java.time.Duration;
 
-// Client per endpoint compatibili OpenAI: non logga mai API key né prompt completi.
+// Client per endpoint compatibili OpenAI: configurazione risolta a ogni chiamata
+// (salvataggio da UI senza riavvio), redirect mai seguiti, mai chiave o prompt nei log.
 public class OpenAiCompatibleClient implements LlmClient {
 
     private static final Logger log = LoggerFactory.getLogger(OpenAiCompatibleClient.class);
 
     private final AiProviderProperties props;
-    private final RestClient client;
+    private final AiConfigService configService;
     private final ObjectMapper objectMapper;
 
-    public OpenAiCompatibleClient(AiProviderProperties props, ObjectMapper objectMapper) {
+    public OpenAiCompatibleClient(AiProviderProperties props, AiConfigService configService,
+                                  ObjectMapper objectMapper) {
         this.props = props;
+        this.configService = configService;
         this.objectMapper = objectMapper;
-
-        HttpClient http = HttpClient.newBuilder()
-                .connectTimeout(Duration.ofSeconds(5))
-                .followRedirects(Redirect.NORMAL)
-                .build();
-        org.springframework.http.client.JdkClientHttpRequestFactory factory =
-                new org.springframework.http.client.JdkClientHttpRequestFactory(http);
-        factory.setReadTimeout(Duration.ofSeconds(props.getTimeoutSeconds()));
-
-        this.client = RestClient.builder()
-                .requestFactory(factory)
-                .baseUrl(props.getEndpoint())
-                .build();
     }
 
     @Override
     public String complete(String systemPrompt, String userPrompt) {
-        if (!props.isConfigured()) {
+        return complete(systemPrompt, userPrompt, configService.effective(),
+                props.getTimeoutSeconds());
+    }
+
+    @Override
+    public String complete(String systemPrompt, String userPrompt,
+                           AiConfigService.EffectiveConfig config, int timeoutSeconds) {
+        if (config == null || !config.llmUsable()) {
             throw new LlmClientException(LlmClientException.Kind.NOT_CONFIGURED,
-                    "Provider LLM non configurato (api-key mancante o provider disabilitato).");
+                    "Provider LLM non configurato (chiave o modello mancanti).");
         }
+        AiProviders.validateForCall(config.endpoint());
 
         ObjectNode body = objectMapper.createObjectNode();
-        body.put("model", props.getModel());
+        body.put("model", config.model());
         body.put("temperature", props.getTemperature());
         body.put("max_tokens", props.getMaxTokens());
         ArrayNode messages = body.putArray("messages");
@@ -62,25 +60,38 @@ public class OpenAiCompatibleClient implements LlmClient {
         usr.put("role", "user");
         usr.put("content", userPrompt);
 
-        try {
-            String raw = client.post()
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .header("Authorization", "Bearer " + props.getApiKey())
-                    .body(body.toString())
-                    .retrieve()
-                    .body(String.class);
+        HttpClient http = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(5))
+                .followRedirects(Redirect.NEVER)
+                .build();
+        org.springframework.http.client.JdkClientHttpRequestFactory factory =
+                new org.springframework.http.client.JdkClientHttpRequestFactory(http);
+        factory.setReadTimeout(Duration.ofSeconds(Math.max(1, timeoutSeconds)));
+        RestClient client = RestClient.builder().requestFactory(factory).build();
 
+        try {
+            RestClient.RequestBodySpec request = client.post()
+                    .uri(AiProviders.chatCompletionsUrl(config.endpoint()))
+                    .contentType(MediaType.APPLICATION_JSON);
+            if (config.apiKey() != null && !config.apiKey().isBlank()) {
+                request = request.header("Authorization", "Bearer " + config.apiKey());
+            }
+            String raw = request.body(body.toString()).retrieve().body(String.class);
             return extractContent(raw);
         } catch (RestClientResponseException ex) {
-            log.warn("LLM HTTP error status={} model={}", ex.getStatusCode().value(), props.getModel());
+            log.warn("LLM HTTP error status={} provider={} model={}",
+                    ex.getStatusCode().value(), config.provider(), config.model());
             throw new LlmClientException(LlmClientException.Kind.HTTP_ERROR,
                     "Errore HTTP dal provider LLM: " + ex.getStatusCode().value(), ex);
         } catch (ResourceAccessException ex) {
-            boolean timeout = hasCause(ex, SocketTimeoutException.class);
-            log.warn("LLM access error kind={} model={}", timeout ? "timeout" : "network", props.getModel());
+            boolean timeout = hasCause(ex, SocketTimeoutException.class)
+                    || hasCause(ex, java.net.http.HttpTimeoutException.class);
+            log.warn("LLM access error kind={} provider={} model={}",
+                    timeout ? "timeout" : "network", config.provider(), config.model());
             throw new LlmClientException(
                     timeout ? LlmClientException.Kind.TIMEOUT : LlmClientException.Kind.NETWORK,
-                    "Provider LLM non raggiungibile: " + ex.getMessage(), ex);
+                    timeout ? "Provider LLM: tempo di risposta scaduto"
+                            : "Provider LLM non raggiungibile", ex);
         }
     }
 

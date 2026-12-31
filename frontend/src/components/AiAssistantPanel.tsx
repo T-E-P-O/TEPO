@@ -135,7 +135,7 @@ export default function AiAssistantPanel({ allOptionIds, onApply, onExcludedIdsC
           <Field
             label="Descrivi lo scenario desiderato"
             htmlFor="ai-memo-input"
-            help="L'assistente propone parametri di scenario. Il solver matematico resta l'autorità sul risultato."
+            help="L'assistente propone parametri di scenario. Il solver matematico resta l'autorità sul risultato. Se un provider LLM è attivo, questo testo viene inviato al provider scelto; gli edifici vanno solo mascherati e aggregati, salvo diversa impostazione amministratore."
           >
             <textarea
               id="ai-memo-input"

@@ -305,9 +305,17 @@ export function Field({
         {label}
       </label>
       {children}
-      {help && <span className="field__help">{help}</span>}
+      {help && (
+        <span className="field__help" id={htmlFor ? `${htmlFor}-help` : undefined}>
+          {help}
+        </span>
+      )}
       {error && (
-        <span className="field__error" role="alert">
+        <span
+          className="field__error"
+          role="alert"
+          id={htmlFor ? `${htmlFor}-error` : undefined}
+        >
           {error}
         </span>
       )}
