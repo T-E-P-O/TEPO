@@ -113,9 +113,9 @@ describe('SensitivityPage', () => {
     // Il titolo "Oscillanti" con contatore
     expect(screen.getByRole('heading', { name: /Oscillanti \(1\)/i })).toBeInTheDocument();
 
-    // Nessun vincolo inventato nello sweep: varia solo il budget.
-    expect(sensitivityBody.incompatibilities).toEqual([]);
-    expect(sensitivityBody.prerequisites).toEqual([]);
+    // Lo sweep riceve gli stessi vincoli demo dello scenario (#31).
+    expect(sensitivityBody.incompatibilities).toEqual([['OPT-001', 'OPT-021']]);
+    expect(sensitivityBody.prerequisites).toEqual([['OPT-014', 'OPT-013']]);
   });
 
   it('mostra errore se la chiamata fallisce', async () => {

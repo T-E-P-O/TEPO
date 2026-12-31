@@ -2,22 +2,9 @@ import { useEffect, useState } from 'react';
 import { Badge, Field, Notice, PageHeader, Panel, Spinner } from '../components/ui/primitives';
 import { useToast } from '../components/ui/Toast';
 import { Icon } from '../components/ui/Icon';
-import {
-  AI_MODELS_CURATED_AT,
-  AI_MODELS_SOURCE,
-  AI_PROVIDERS,
-  CUSTOM_MODEL_VALUE,
-  aiProvider
-} from '../lib/aiProviders';
-import { ConfirmDialog } from '../components/ui/ContextMenu';
-import {
-  activateAiConfig,
-  fetchAiStatus,
-  removeAiConfig,
-  saveAiConfig,
-  testAiConfig
-} from '../services/api';
-import type { AiConfigPayload, AiSavedConfig, AiStatus, AiTestResult } from '../types';
+import { AI_PROVIDERS, aiProvider } from '../lib/aiProviders';
+import { fetchAiStatus, saveAiConfig, testAiConfig } from '../services/api';
+import type { AiConfigPayload, AiStatus, AiTestResult } from '../types';
 import '../styles/pages/ai-settings.css';
 
 function errorMessage(cause: unknown, fallback: string): string {
@@ -41,9 +28,6 @@ export default function AiSettingsPage() {
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<AiTestResult | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [activateOnSave, setActivateOnSave] = useState(true);
-  const [customModel, setCustomModel] = useState(false);
-  const [pendingRemove, setPendingRemove] = useState<AiSavedConfig | null>(null);
   const [showKey, setShowKey] = useState(false);
   const [showToken, setShowToken] = useState(false);
 
@@ -54,7 +38,10 @@ export default function AiSettingsPage() {
         if (cancelled) return;
         setStatus(next);
         if (next.provider) {
-          loadIntoForm(next.provider, next.endpoint, next.model, next.aggregateOnly);
+          setProvider(next.provider);
+          setEndpoint(next.endpoint ?? aiProvider(next.provider).endpoint);
+          setModel(next.model ?? '');
+          setAggregateOnly(next.aggregateOnly);
         }
       })
       .catch((cause) => {
@@ -71,48 +58,18 @@ export default function AiSettingsPage() {
   const busy = saving || testing;
   const canSubmit = !busy && !readOnly && model.trim().length > 0 && adminToken.trim().length > 0;
 
-  const loadIntoForm = (
-    nextProvider: string,
-    nextEndpoint: string | null,
-    nextModel: string | null,
-    nextAggregateOnly: boolean
-  ) => {
-    setProvider(nextProvider);
-    setEndpoint(nextEndpoint ?? aiProvider(nextProvider).endpoint);
-    setModel(nextModel ?? '');
-    setCustomModel(
-      !!nextModel && !aiProvider(nextProvider).modelSuggestions.includes(nextModel)
-    );
-    setAggregateOnly(nextAggregateOnly);
-    setApiKey('');
-    setRemoveKey(false);
+  const chooseProvider = (id: string) => {
+    setProvider(id);
+    setEndpoint(aiProvider(id).endpoint);
     setTestResult(null);
   };
-
-  const chooseProvider = (id: string) => {
-    const saved = status?.savedConfigs?.find((config) => config.provider === id);
-    if (saved) {
-      loadIntoForm(saved.provider, saved.endpoint, saved.model, saved.aggregateOnly);
-    } else {
-      setProvider(id);
-      setEndpoint(aiProvider(id).endpoint);
-      setModel('');
-      setCustomModel(false);
-      setTestResult(null);
-    }
-  };
-
-  const savedForProvider = status?.savedConfigs?.find(
-    (config) => config.provider === provider
-  );
 
   const payload = (): AiConfigPayload => {
     const body: AiConfigPayload = {
       provider,
       endpoint: endpoint.trim(),
       model: model.trim(),
-      aggregateOnly,
-      activate: activateOnSave
+      aggregateOnly
     };
     if (removeKey) body.apiKey = '';
     else if (apiKey.trim()) body.apiKey = apiKey.trim();
@@ -159,58 +116,12 @@ export default function AiSettingsPage() {
     }
   };
 
-  const handleActivate = async (config: AiSavedConfig) => {
-    if (!adminToken.trim() || busy || readOnly) return;
-    setSaving(true);
-    setError(null);
-    try {
-      const next = await activateAiConfig(config.provider, adminToken);
-      setStatus(next);
-      loadIntoForm(config.provider, config.endpoint, config.model, config.aggregateOnly);
-      toast.push({
-        kind: 'ok',
-        title: 'Provider attivo aggiornato',
-        text:
-          next.configSource === 'env'
-            ? 'La configurazione da ambiente ha precedenza e resta attiva.'
-            : `${aiProvider(config.provider).label} è ora il provider attivo.`
-      });
-    } catch (cause) {
-      setError(errorMessage(cause, 'Attivazione non riuscita.'));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleRemove = async () => {
-    if (!pendingRemove || !adminToken.trim()) return;
-    const config = pendingRemove;
-    setPendingRemove(null);
-    setSaving(true);
-    setError(null);
-    try {
-      const next = await removeAiConfig(config.provider, adminToken);
-      setStatus(next);
-      toast.push({
-        kind: 'ok',
-        title: 'Configurazione rimossa',
-        text: config.active
-          ? 'Era il provider attivo: l\'assistente usa ora le regole locali.'
-          : `Configurazione ${aiProvider(config.provider).label} rimossa.`
-      });
-    } catch (cause) {
-      setError(errorMessage(cause, 'Rimozione non riuscita.'));
-    } finally {
-      setSaving(false);
-    }
-  };
-
   return (
     <div className="page ai-settings">
       <PageHeader
         eyebrow="Sezione 10 · Amministrazione"
         title="Impostazioni AI"
-        subtitle="Più provider salvati, uno attivo alla volta. Le chiavi restano sul server, cifrate, e non vengono mai mostrate. Senza provider attivo l'assistente usa le regole locali."
+        subtitle="Provider LLM per l'assistente: la chiave resta sul server, cifrata, e non viene mai mostrata. Senza chiave l'assistente resta rule-based."
         actions={
           <Badge tone={status?.llmConfigured ? 'info' : 'neutral'} dot>
             {statusError
@@ -219,7 +130,7 @@ export default function AiSettingsPage() {
                 ? 'Verifica stato…'
                 : status.llmConfigured
                   ? `LLM attivo: ${aiProvider(status.provider).label}`
-                  : 'Modalità locale'}
+                  : 'Modalità locale (rule-based)'}
           </Badge>
         }
       />
@@ -313,76 +224,8 @@ export default function AiSettingsPage() {
       </Panel>
 
       <Panel
-        title="Provider salvati"
-        index="02"
-        subtitle="Una configurazione per provider, una sola attiva. Attiva o rimuovi con una azione: serve il token amministratore qui sotto."
-      >
-        {status?.savedConfigs && status.savedConfigs.length > 0 ? (
-          <ul className="ai-settings__saved">
-            {status.savedConfigs.map((config) => (
-              <li key={config.provider} className="ai-settings__saved-item">
-                <div>
-                  <strong>{aiProvider(config.provider).label}</strong>
-                  {config.active && <Badge tone="info" dot>Attivo</Badge>}
-                  <span className="hint">
-                    {' '}
-                    {config.model} · chiave{' '}
-                    {config.keyConfigured
-                      ? `configurata${config.keyLast4 ? ` (••••${config.keyLast4})` : ''}`
-                      : 'non configurata'}
-                  </span>
-                </div>
-                <div className="ai-settings__saved-actions">
-                  <button
-                    type="button"
-                    className="btn btn--secondary btn--sm"
-                    disabled={busy || readOnly}
-                    onClick={() =>
-                      loadIntoForm(
-                        config.provider,
-                        config.endpoint,
-                        config.model,
-                        config.aggregateOnly
-                      )
-                    }
-                  >
-                    Modifica
-                  </button>
-                  {!config.active && (
-                    <button
-                      type="button"
-                      className="btn btn--primary btn--sm"
-                      disabled={busy || readOnly || adminToken.trim().length === 0}
-                      onClick={() => handleActivate(config)}
-                    >
-                      Attiva
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className="btn btn--danger btn--sm"
-                    disabled={busy || readOnly || adminToken.trim().length === 0}
-                    onClick={() => setPendingRemove(config)}
-                  >
-                    Rimuovi
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="hint">
-            Nessuna configurazione salvata: compila il modulo qui sotto per aggiungerne una.
-          </p>
-        )}
-        {status?.savedConfigs && status.savedConfigs.length > 0 && adminToken.trim().length === 0 && (
-          <p className="hint">Inserisci il token amministratore nel modulo per attivare o rimuovere.</p>
-        )}
-      </Panel>
-
-      <Panel
         title="Configurazione provider"
-        index="03"
+        index="02"
         subtitle="Le proposte AI richiedono sempre approvazione umana; il solver resta l'autorità sul risultato."
       >
         <div className="ai-settings__form">
@@ -428,58 +271,32 @@ export default function AiSettingsPage() {
           <Field
             label="Modello"
             htmlFor="ai-model"
-            help={`Lista curata (${AI_MODELS_SOURCE}), verificata il ${AI_MODELS_CURATED_AT}. Se il modello non c'è, scegli "Altro / personalizzato".`}
+            help="Nome libero del modello sul provider scelto; i suggerimenti sono esempi da verificare."
           >
-            <select
+            <input
               id="ai-model"
-              className="select"
-              value={customModel ? CUSTOM_MODEL_VALUE : model}
+              className="input"
+              type="text"
+              value={model}
+              list="ai-model-suggestions"
               disabled={busy || readOnly}
-              onChange={(event) => {
-                if (event.target.value === CUSTOM_MODEL_VALUE) {
-                  setCustomModel(true);
-                  setModel('');
-                } else {
-                  setCustomModel(false);
-                  setModel(event.target.value);
-                }
-              }}
-            >
-              <option value="">Scegli un modello</option>
+              spellCheck={false}
+              autoComplete="off"
+              onChange={(event) => setModel(event.target.value)}
+            />
+            <datalist id="ai-model-suggestions">
               {preset.modelSuggestions.map((suggestion) => (
-                <option key={suggestion} value={suggestion}>
-                  {suggestion}
-                </option>
+                <option key={suggestion} value={suggestion} />
               ))}
-              <option value={CUSTOM_MODEL_VALUE}>Altro / personalizzato</option>
-            </select>
+            </datalist>
           </Field>
-          {customModel && (
-            <Field
-              label="Modello personalizzato"
-              htmlFor="ai-model-custom"
-              help="Nome esatto del modello sul provider scelto, da verificare nella sua documentazione."
-            >
-              <input
-                id="ai-model-custom"
-                className="input"
-                type="text"
-                value={model}
-                disabled={busy || readOnly}
-                spellCheck={false}
-                autoComplete="off"
-                placeholder="Nome del modello"
-                onChange={(event) => setModel(event.target.value)}
-              />
-            </Field>
-          )}
 
           <Field
             label="Chiave API"
             htmlFor="ai-api-key"
             help={
-              savedForProvider?.keyConfigured
-                ? `Chiave già salvata per ${preset.label} (••••${savedForProvider.keyLast4 ?? ''}): lascia vuoto per non modificarla. Non viene mai mostrata né salvata nel browser.`
+              status?.keyConfigured
+                ? 'Campo write-only: lascia vuoto per non modificare la chiave salvata. Non viene mai mostrata né salvata nel browser.'
                 : 'Campo write-only: viaggia solo verso il server e viene salvata cifrata. Mai nel browser.'
             }
           >
@@ -513,7 +330,7 @@ export default function AiSettingsPage() {
               </a>
             </p>
           )}
-          {savedForProvider?.keyConfigured && (
+          {status?.keyConfigured && (
             <label className="ai-settings__check">
               <input
                 type="checkbox"
@@ -524,16 +341,6 @@ export default function AiSettingsPage() {
               Rimuovi la chiave salvata al salvataggio
             </label>
           )}
-
-          <label className="ai-settings__check">
-            <input
-              type="checkbox"
-              checked={activateOnSave}
-              disabled={busy || readOnly}
-              onChange={(event) => setActivateOnSave(event.target.checked)}
-            />
-            Rendi questo il provider attivo dopo il salvataggio
-          </label>
 
           <label className="ai-settings__check">
             <input
@@ -610,22 +417,6 @@ export default function AiSettingsPage() {
           </div>
         </div>
       </Panel>
-
-      {pendingRemove && (
-        <ConfirmDialog
-          title={`Rimuovere la configurazione ${aiProvider(pendingRemove.provider).label}?`}
-          confirmLabel="Rimuovi configurazione"
-          onConfirm={handleRemove}
-          onCancel={() => setPendingRemove(null)}
-        >
-          <p>
-            Modello {pendingRemove.model} e chiave salvata verranno eliminati dal server.
-            {pendingRemove.active
-              ? ' È il provider attivo: l\'assistente passerà alle regole locali.'
-              : ' Le altre configurazioni non vengono toccate.'}
-          </p>
-        </ConfirmDialog>
-      )}
     </div>
   );
 }

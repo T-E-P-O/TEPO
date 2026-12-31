@@ -7,14 +7,15 @@ import jakarta.persistence.Table;
 
 import java.time.Instant;
 
-// Configurazione AI salvata da UI: una riga per provider, una sola attiva.
-// La chiave esiste solo cifrata; in chiaro non lascia mai il server.
+// Configurazione AI salvata da UI: riga singola (id=1), chiave solo cifrata.
 @Entity
-@Table(name = "ai_provider_config")
-public class AiProviderConfig {
+@Table(name = "ai_config")
+public class AiConfig {
 
     @Id
-    @Column(length = 64)
+    private Integer id;
+
+    @Column(nullable = false, length = 64)
     private String provider;
 
     @Column(nullable = false, length = 512)
@@ -32,14 +33,13 @@ public class AiProviderConfig {
     @Column(name = "aggregate_only", nullable = false)
     private boolean aggregateOnly = true;
 
-    @Column(nullable = false)
-    private boolean active;
-
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
-    public AiProviderConfig() {}
+    public AiConfig() {}
 
+    public Integer getId() { return id; }
+    public void setId(Integer id) { this.id = id; }
     public String getProvider() { return provider; }
     public void setProvider(String provider) { this.provider = provider; }
     public String getEndpoint() { return endpoint; }
@@ -52,8 +52,6 @@ public class AiProviderConfig {
     public void setApiKeyLast4(String v) { this.apiKeyLast4 = v; }
     public boolean isAggregateOnly() { return aggregateOnly; }
     public void setAggregateOnly(boolean v) { this.aggregateOnly = v; }
-    public boolean isActive() { return active; }
-    public void setActive(boolean v) { this.active = v; }
     public Instant getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(Instant v) { this.updatedAt = v; }
 }

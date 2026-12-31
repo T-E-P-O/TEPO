@@ -38,13 +38,8 @@ public class OpenApiConfig {
             "POST /api/interventions",
             "POST /api/imports/buildings/validate",
             "POST /api/imports/buildings/commit",
-            "GET /api/imports/datasets",
-            "POST /api/imports/datasets/{id}/activate",
-            "DELETE /api/imports/datasets/{id}",
             "PUT /api/admin/ai-config",
-            "POST /api/admin/ai-config/test",
-            "POST /api/admin/ai-config/{provider}/activate",
-            "DELETE /api/admin/ai-config/{provider}");
+            "POST /api/admin/ai-config/test");
 
     private static final Map<String, String> OPERATION_IDS = Map.ofEntries(
             Map.entry("GET /api/buildings", "listBuildings"),
@@ -61,17 +56,11 @@ public class OpenApiConfig {
             Map.entry("POST /api/scenarios/{id}/optimize", "optimizeScenario"),
             Map.entry("POST /api/sensitivity/{scenarioId}/budget", "budgetSensitivity"),
             Map.entry("POST /api/ai/propose", "proposeScenario"),
-            Map.entry("POST /api/ai/explain", "explainResult"),
             Map.entry("GET /api/ai/status", "aiStatus"),
             Map.entry("PUT /api/admin/ai-config", "saveAiConfig"),
             Map.entry("POST /api/admin/ai-config/test", "testAiConfig"),
-            Map.entry("POST /api/admin/ai-config/{provider}/activate", "activateAiConfig"),
-            Map.entry("DELETE /api/admin/ai-config/{provider}", "removeAiConfig"),
             Map.entry("POST /api/imports/buildings/validate", "validateBuildingImport"),
             Map.entry("POST /api/imports/buildings/commit", "commitBuildingImport"),
-            Map.entry("GET /api/imports/datasets", "listImportDatasets"),
-            Map.entry("POST /api/imports/datasets/{id}/activate", "activateImportDataset"),
-            Map.entry("DELETE /api/imports/datasets/{id}", "deleteImportDataset"),
             Map.entry("GET /api/runs", "listRuns"),
             Map.entry("GET /api/runs/{id}", "getRun"),
             Map.entry("GET /api/runs/scenario/{scenarioId}", "listRunsByScenario"));
@@ -91,17 +80,11 @@ public class OpenApiConfig {
             Map.entry("POST /api/scenarios/{id}/optimize", "Ottimizza il portafoglio dello scenario"),
             Map.entry("POST /api/sensitivity/{scenarioId}/budget", "Analisi di sensibilità sul budget"),
             Map.entry("POST /api/ai/propose", "Propone uno scenario da testo libero (revisione umana)"),
-            Map.entry("POST /api/ai/explain", "Spiega un risultato citando solo lo snapshot del run"),
             Map.entry("GET /api/ai/status", "Stato dell'integrazione AI"),
             Map.entry("PUT /api/admin/ai-config", "Salva impostazioni AI, chiave write-only (token amministratore)"),
             Map.entry("POST /api/admin/ai-config/test", "Verifica connessione al provider AI (token amministratore)"),
-            Map.entry("POST /api/admin/ai-config/{provider}/activate", "Rende attiva una configurazione AI salvata (token amministratore)"),
-            Map.entry("DELETE /api/admin/ai-config/{provider}", "Rimuove una configurazione AI salvata (token amministratore)"),
             Map.entry("POST /api/imports/buildings/validate", "Valida un CSV di edifici senza scrivere (token amministratore)"),
             Map.entry("POST /api/imports/buildings/commit", "Importa un CSV di edifici (token amministratore)"),
-            Map.entry("GET /api/imports/datasets", "Elenca import salvati e dataset attivo, demo sintetica inclusa (token amministratore)"),
-            Map.entry("POST /api/imports/datasets/{id}/activate", "Attiva un import salvato o torna alla demo con id demo (token amministratore)"),
-            Map.entry("DELETE /api/imports/datasets/{id}", "Rimuove un import salvato; se attivo si torna alla demo (token amministratore)"),
             Map.entry("GET /api/runs", "Elenca i run di ottimizzazione (audit)"),
             Map.entry("GET /api/runs/{id}", "Dettaglio di un run con snapshot immutabile"),
             Map.entry("GET /api/runs/scenario/{scenarioId}", "Run di uno scenario, dal più recente"));
@@ -218,21 +201,6 @@ public class OpenApiConfig {
         }
         if (path.equals("/api/buildings/{id}")) {
             responses.addApiResponse("404", new ApiResponse().description("Edificio non trovato"));
-        }
-        if (key.equals("POST /api/ai/explain")
-                || key.equals("POST /api/admin/ai-config/{provider}/activate")
-                || key.equals("DELETE /api/admin/ai-config/{provider}")) {
-            responses.addApiResponse("404", problemResponse("Non trovato"));
-        }
-        if (key.equals("POST /api/imports/datasets/{id}/activate")
-                || key.equals("DELETE /api/imports/datasets/{id}")) {
-            responses.addApiResponse("404", problemResponse("Import salvato non trovato"));
-            responses.addApiResponse("409", problemResponse(
-                    "Operazione bloccata: interventi collegati o ID già nel catalogo"));
-        }
-        if (key.equals("DELETE /api/imports/datasets/{id}")) {
-            responses.addApiResponse("400", problemResponse(
-                    "Il dataset demo sintetico non si rimuove"));
         }
         if (operation.getRequestBody() != null) {
             if (key.equals("POST /api/imports/buildings/validate")) {

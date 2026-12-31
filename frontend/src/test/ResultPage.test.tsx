@@ -372,23 +372,14 @@ describe('ResultPage', () => {
     expect(within(ledger).queryByText('Caldaia a condensazione')).toBeNull();
   });
 
-  it('stampa il dossier dal pulsante dedicato, con intestazione e nota sul browser', async () => {
+  it('stampa il dossier dal pulsante dedicato', async () => {
     const printSpy = vi.spyOn(window, 'print').mockImplementation(() => undefined);
     stubCatalog({ buildings: [], options: [] });
     seedLast(makeResult());
 
     await renderPage();
 
-    // Intestazione di stampa: logo vero, documento e riferimento allo snapshot.
-    const printHead = document.querySelector('.print-head');
-    expect(printHead).not.toBeNull();
-    expect(printHead?.querySelector('img')).toHaveAttribute('src', '/logo/logo-mark-128.png');
-    expect(printHead).toHaveTextContent('TEPO');
-    expect(printHead).toHaveTextContent('run-20261019-01');
-    // Nota a schermo sulle intestazioni aggiunte dal browser.
-    expect(screen.getByText(/Intestazioni e piè di pagina/)).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Stampa / PDF' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Stampa' }));
     expect(printSpy).toHaveBeenCalledTimes(1);
   });
 });

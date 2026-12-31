@@ -78,43 +78,6 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
-  /api/ai/explain:
-    post:
-      tags:
-      - Assistente AI
-      summary: Spiega un risultato citando solo lo snapshot del run
-      operationId: explainResult
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AiExplainRequest'
-        required: true
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ExplanationAnswer'
-        '400':
-          description: Richiesta non valida
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
-        '404':
-          description: Non trovato
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
-        '500':
-          description: Errore interno
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
   /api/admin/ai-config:
     put:
       tags:
@@ -195,96 +158,6 @@ paths:
                 $ref: '#/components/schemas/ProblemDetail'
         '403':
           description: Scrittura disabilitata, token amministratore non configurato sul server
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
-        '500':
-          description: Errore interno
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
-  /api/admin/ai-config/{provider}/activate:
-    post:
-      tags:
-      - Assistente AI
-      summary: Rende attiva una configurazione AI salvata (token amministratore)
-      operationId: activateAiConfig
-      security:
-      - adminToken: []
-      parameters:
-      - name: provider
-        in: path
-        required: true
-        schema:
-          type: string
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AiStatusResponse'
-        '401':
-          description: Token amministratore mancante o errato
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
-        '403':
-          description: Scrittura disabilitata, token amministratore non configurato sul server
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
-        '404':
-          description: Non trovato
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
-        '500':
-          description: Errore interno
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
-  /api/admin/ai-config/{provider}:
-    delete:
-      tags:
-      - Assistente AI
-      summary: Rimuove una configurazione AI salvata (token amministratore)
-      operationId: removeAiConfig
-      security:
-      - adminToken: []
-      parameters:
-      - name: provider
-        in: path
-        required: true
-        schema:
-          type: string
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AiStatusResponse'
-        '401':
-          description: Token amministratore mancante o errato
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
-        '403':
-          description: Scrittura disabilitata, token amministratore non configurato sul server
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
-        '404':
-          description: Non trovato
           content:
             application/problem+json:
               schema:
@@ -581,147 +454,6 @@ paths:
                 $ref: '#/components/schemas/ProblemDetail'
         '403':
           description: 'Scrittura disabilitata: token amministratore non configurato sul server'
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
-        '500':
-          description: Errore interno
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
-  /api/imports/datasets:
-    get:
-      tags:
-      - Importazione
-      summary: Elenca import salvati e dataset attivo, demo sintetica inclusa (token amministratore)
-      operationId: listImportDatasets
-      security:
-      - adminToken: []
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/DatasetState'
-        '401':
-          description: Token amministratore mancante o errato
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
-        '403':
-          description: 'Scrittura disabilitata: token amministratore non configurato sul server'
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
-        '500':
-          description: Errore interno
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
-  /api/imports/datasets/{id}:
-    delete:
-      tags:
-      - Importazione
-      summary: Rimuove un import salvato; se attivo si torna alla demo (token amministratore)
-      operationId: deleteImportDataset
-      security:
-      - adminToken: []
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/DatasetState'
-        '400':
-          description: Il dataset demo sintetico non si rimuove
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
-        '401':
-          description: Token amministratore mancante o errato
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
-        '403':
-          description: 'Scrittura disabilitata: token amministratore non configurato sul server'
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
-        '404':
-          description: Import salvato non trovato
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
-        '409':
-          description: 'Operazione bloccata: interventi collegati o ID già nel catalogo'
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
-        '500':
-          description: Errore interno
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
-  /api/imports/datasets/{id}/activate:
-    post:
-      tags:
-      - Importazione
-      summary: Attiva un import salvato o torna alla demo con id demo (token amministratore)
-      operationId: activateImportDataset
-      security:
-      - adminToken: []
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/DatasetState'
-        '401':
-          description: Token amministratore mancante o errato
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
-        '403':
-          description: 'Scrittura disabilitata: token amministratore non configurato sul server'
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
-        '404':
-          description: Import salvato non trovato
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
-        '409':
-          description: 'Operazione bloccata: interventi collegati o ID già nel catalogo'
           content:
             application/problem+json:
               schema:
@@ -1098,64 +830,6 @@ components:
           description: Write-only, mai restituita. Assente = invariata, vuota = rimozione.
         aggregateOnly:
           type: boolean
-        activate:
-          type: boolean
-    AiExplainRequest:
-      required:
-      - runId
-      - question
-      type: object
-      properties:
-        runId:
-          maxLength: 128
-          minLength: 1
-          type: string
-        question:
-          maxLength: 2000
-          minLength: 1
-          type: string
-    ExplanationAnswer:
-      type: object
-      properties:
-        answer:
-          type: string
-        source:
-          type: string
-          enum:
-          - RULE_BASED
-          - LLM
-          - LLM_FALLBACK_RULE_BASED
-        runId:
-          type: string
-        snapshotId:
-          type: string
-        citedOptionIds:
-          type: array
-          items:
-            type: string
-        warnings:
-          type: array
-          items:
-            type: string
-        dataNotice:
-          type: string
-    AiSavedConfigResponse:
-      type: object
-      properties:
-        provider:
-          type: string
-        endpoint:
-          type: string
-        model:
-          type: string
-        keyConfigured:
-          type: boolean
-        keyLast4:
-          type: string
-        aggregateOnly:
-          type: boolean
-        active:
-          type: boolean
     AiStatusResponse:
       type: object
       properties:
@@ -1189,10 +863,6 @@ components:
           type: boolean
         adminWriteEnabled:
           type: boolean
-        savedConfigs:
-          type: array
-          items:
-            $ref: '#/components/schemas/AiSavedConfigResponse'
     AiTestResponse:
       type: object
       properties:
@@ -1248,42 +918,8 @@ components:
       properties:
         content:
           type: string
-        name:
-          type: string
-        provenance:
-          type: string
-        publicationAuthorized:
-          type: boolean
       required:
       - content
-    DatasetState:
-      type: object
-      properties:
-        activeDatasetId:
-          type: string
-        datasets:
-          type: array
-          items:
-            $ref: '#/components/schemas/DatasetView'
-    DatasetView:
-      type: object
-      properties:
-        id:
-          type: string
-        name:
-          type: string
-        provenance:
-          type: string
-        synthetic:
-          type: boolean
-        active:
-          type: boolean
-        createdAt:
-          type: string
-          format: date-time
-        buildingCount:
-          type: integer
-          format: int32
     Explanation:
       type: object
       properties:

@@ -33,6 +33,8 @@ import {
 import { Icon } from '../components/ui/Icon';
 import AiAssistantPanel from '../components/AiAssistantPanel';
 import CandidateSelection from '../components/scenario/CandidateSelection';
+import { DEMO_INCOMPATIBILITIES, DEMO_PREREQUISITES } from '../lib/demoConstraints';
+import ConstraintsPanel from '../components/scenario/ConstraintsPanel';
 import '../styles/pages/scenario.css';
 
 const SCENARIO_ID = 'SCN-DEMO';
@@ -212,8 +214,6 @@ export default function ScenarioBuilder() {
   };
 
   const applyProposal = (proposal: ScenarioProposalDto) => {
-    // Il pannello assistente consegna solo proposte complete (mancanti chiesti lì).
-    if (proposal.budgetCents === null || proposal.objective === null) return;
     draftDirtyRef.current = true;
     setBudgetEur(Math.max(0, Math.round(proposal.budgetCents / 100)));
     setObjective(proposal.objective);
@@ -291,8 +291,8 @@ export default function ScenarioBuilder() {
         budgetCents,
         objective,
         candidateOptionIds: Array.from(selected),
-        incompatibilities: [],
-        prerequisites: [],
+        incompatibilities: DEMO_INCOMPATIBILITIES,
+        prerequisites: DEMO_PREREQUISITES,
         maxNumber: maxNumber === '' ? null : Number(maxNumber),
         maxNumberOptionIds: maxNumber === '' ? [] : Array.from(selected),
         includeOptionIds: Array.from(included).filter((id) => selected.has(id)),
@@ -339,12 +339,12 @@ export default function ScenarioBuilder() {
       />
 
       <div className="grid grid--wide-right scenario-workbench">
-        {/* Colonna sinistra: parametri, nota AI */}
+        {/* Colonna sinistra: parametri, vincoli, nota AI */}
         <div className="stack scenario-left">
           <Panel
             title="Parametri dello scenario"
             index="01"
-            subtitle="Definiscono il problema inviato al solver. Nessun vincolo inventato: contano solo budget, obiettivo e le tue forzature."
+            subtitle="Definiscono il problema inviato al solver. I vincoli demo restano fissi."
           >
             <div className="form-grid">
               <Field
@@ -431,6 +431,11 @@ export default function ScenarioBuilder() {
             </div>
           </Panel>
 
+          <ConstraintsPanel
+            incompatibilities={DEMO_INCOMPATIBILITIES}
+            prerequisites={DEMO_PREREQUISITES}
+            optionsById={optionsById}
+          />
 
           <AiAssistantPanel
             allOptionIds={options.map((option) => option.id)}

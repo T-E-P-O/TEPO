@@ -9,11 +9,11 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-// Assistente locale deterministico: estrae budget e obiettivo senza LLM.
-// Ciò che non è scritto nella richiesta resta mancante: nessun default inventato.
+// Assistente locale deterministico: estrae budget e obiettivo senza LLM; default 500.000 EUR.
 @Service
 public class RuleBasedAiAssistant implements AiAssistant {
 
+    static final long DEFAULT_BUDGET_CENTS = 500_000_00L;   // 500.000 EUR
     static final long MAX_BUDGET_CENTS = 10_000_000_000_00L; // 10 miliardi EUR
 
     // Numero con suffisso di unità ("500.000", "1,5", "80k") e controlli anti-falsi positivi.
@@ -39,30 +39,24 @@ public class RuleBasedAiAssistant implements AiAssistant {
 
         Objective obj = detectObjective(lower);
         Optional<Long> parsedBudget = extractBudget(text);
+        long budgetCents = parsedBudget.orElse(DEFAULT_BUDGET_CENTS);
 
-        java.util.List<String> missing = new java.util.ArrayList<>();
-        if (parsedBudget.isEmpty()) {
-            missing.add("Budget: quanto vuoi spendere al massimo?");
-        }
-        if (obj == null) {
-            missing.add("Obiettivo: risparmio energetico, risparmio economico o riduzione della CO2?");
-        }
-
-        String explanation = missing.isEmpty()
-                ? "Ho letto budget e obiettivo dalla tua richiesta. Controllali prima di applicare."
-                : "Ho letto solo una parte della richiesta: completa i dati mancanti qui sotto.";
+        String explanation = parsedBudget.isPresent()
+                ? "Proposta deterministica da testo: budget " + budgetCents + " cent, obiettivo " + obj
+                : "Budget non riconosciuto nel testo; uso default " + DEFAULT_BUDGET_CENTS
+                  + " cent (500.000 EUR). Obiettivo " + obj;
 
         List<String> ids = optionRepo.findAll().stream()
                 .map(o -> o.getId())
                 .toList();
 
         return new ScenarioProposal(
-                parsedBudget.orElse(null),
+                budgetCents,
                 obj,
                 ids,
                 explanation,
                 ScenarioProposal.ProposalSource.RULE_BASED,
-                missing,
+                List.of(),
                 List.of(),
                 true
         );
@@ -72,15 +66,11 @@ public class RuleBasedAiAssistant implements AiAssistant {
         if (lower.contains("co2") || lower.contains("co₂") || lower.contains("emission")) {
             return Objective.CO2_REDUCTION;
         }
-        if (lower.contains("econom") || lower.contains("risparmio in bolletta")
-                || lower.contains("bolletta")) {
+        if (lower.contains("econom") || lower.contains("risparmio economic")
+                || lower.contains("costo")) {
             return Objective.ECONOMIC_SAVING;
         }
-        if (lower.contains("energet") || lower.contains("energia")
-                || lower.contains("consum")) {
-            return Objective.ENERGY_SAVING;
-        }
-        return null;
+        return Objective.ENERGY_SAVING;
     }
 
     // Estrae un budget in centesimi dal testo; visibile al package per i test.

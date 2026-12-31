@@ -68,11 +68,6 @@ public class AdminTokenFilter extends OncePerRequestFilter {
         if (path.startsWith("/api/admin/")) {
             return true;
         }
-        // Lista e gestione import salvati (#89): anche la lettura è protetta,
-        // nomi e date di import con dati reali non sono pubblici.
-        if (path.equals("/api/imports/datasets") || path.startsWith("/api/imports/datasets/")) {
-            return true;
-        }
         if (DESTRUCTIVE_METHODS.contains(request.getMethod())) {
             return true;
         }
