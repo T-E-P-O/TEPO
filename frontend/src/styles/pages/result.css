@@ -188,18 +188,43 @@
   }
 }
 
-/* Stampa / PDF del portafoglio: formato, margini, intestazione e regole
-   comuni sono in styles/print.css; qui restano la pagina nominata (piè
-   proprio) e i dettagli di questa vista. */
+/* Stampa / PDF del portafoglio (#88): documento A4 sobrio, solo questa vista.
+   La pagina nominata lascia intatte le altre viste; intestazioni e URL del
+   browser restano un'opzione del browser, segnalata nella nota a schermo. */
+
+.print-head {
+  display: none;
+}
+
+.result-print-hint {
+  margin-top: calc(-1 * var(--space-3));
+  max-width: 92ch;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-normal);
+  color: var(--text-tertiary);
+}
 
 @page tepo-portafoglio {
+  size: A4;
+  margin: 18mm 18mm 20mm;
+
   @bottom-left {
     content: "TEPO — Portafoglio proposto";
+    font-family: "Inter", "Segoe UI", system-ui, sans-serif;
+    font-size: 8.5pt;
+    color: #4c525a;
+  }
+
+  @bottom-right {
+    content: "Pagina " counter(page) " di " counter(pages);
+    font-family: "Inter", "Segoe UI", system-ui, sans-serif;
+    font-size: 8.5pt;
+    color: #4c525a;
   }
 }
 
 @media print {
-  /* Tema Chiaro forzato e palette bianco/nero: gli indicatori si leggono
+  /* Tema Chiara forzato e palette bianco/nero: gli indicatori si leggono
      anche stampati in bianco e nero, senza dipendere dal colore. */
   .result-page,
   .main__inner:has(> .result-page) .provenance {
@@ -255,9 +280,70 @@
     margin-bottom: 0;
   }
 
+  /* Intestazione propria: logo vero, titolo del documento, snapshot. */
+  .result-page .print-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding-bottom: 8px;
+    border-bottom: 2px solid #17191c;
+  }
+
+  .result-page .print-head__brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .result-page .print-head__logo {
+    width: 36px;
+    height: 36px;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .result-page .print-head__word {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.15;
+  }
+
+  .result-page .print-head__word strong {
+    font-family: var(--font-display);
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+  }
+
+  .result-page .print-head__word span {
+    font-size: 9.5px;
+    color: #4c525a;
+  }
+
+  .result-page .print-head__meta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 1px;
+    font-size: 9.5px;
+    line-height: 1.35;
+    color: #33383e;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+
+  .result-page .print-head__meta > span:first-child {
+    font-size: 11px;
+    font-weight: 600;
+    color: #17191c;
+  }
+
   /* Niente interfaccia: azioni, pulsanti, ricerca, filtri e nota a schermo. */
   .result-page .page-head__actions,
   .result-page .result-slot,
+  .result-page .result-print-hint,
   .result-page .reason-explorer__head,
   .result-page button,
   .result-page input,

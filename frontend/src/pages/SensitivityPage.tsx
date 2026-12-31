@@ -155,10 +155,11 @@ export default function SensitivityPage() {
         subtitle="Sweep deterministico del budget sullo stesso set di interventi candidati. Ogni punto della griglia è una nuova ottimizzazione indipendente: nessun campionamento casuale."
       />
 
-      <p className="hint">
-        Varia solo il budget, in {points} passi tra {Math.round(minFactor * 100)}% e{' '}
-        {Math.round(maxFactor * 100)}% del budget base; obiettivo e candidati restano quelli scelti.
-      </p>
+      <Notice tone="info" title="Nota metodologica">
+        L'analisi varia un solo parametro — il budget — su una griglia definita di punti. Non è una
+        simulazione Monte Carlo e i vincoli dello scenario (incompatibilità, prerequisiti, limite
+        numerico) non sono inclusi in questa analisi.
+      </Notice>
 
       <section className="grid grid--wide-left">
         <Panel

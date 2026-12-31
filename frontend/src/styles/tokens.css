@@ -1,4 +1,4 @@
-/* Token di design per i temi Chiaro e Scuro; compatibilità: Chrome/FF/Edge ≥100, Safari ≥15. */
+/* Token di design per i temi Chiara e Scura; compatibilità: Chrome/FF/Edge ≥100, Safari ≥15. */
 
 :root {
   /* Materiale primitivo (chiaro) */
@@ -16,7 +16,7 @@
   --petrol-700: #1f4e5a;
   --petrol-300: #7fb8c2;
 
-  /* Semantica del tema Chiaro */
+  /* Semantica del tema Chiara */
   color-scheme: light;
 
   --surface-page: var(--paper-100);
@@ -117,7 +117,7 @@
   --ease: cubic-bezier(0.2, 0, 0, 1);
 }
 
-/* Tema Scuro */
+/* Tema Scura */
 
 [data-theme="dark"] {
   color-scheme: dark;

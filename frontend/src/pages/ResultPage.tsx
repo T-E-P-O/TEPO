@@ -16,7 +16,6 @@ import {
   Stat,
   StatGrid
 } from '../components/ui/primitives';
-import { PrintHead, PrintHint } from '../components/ui/PrintHead';
 import { useToast } from '../components/ui/Toast';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { useSession } from '../hooks/useSession';
@@ -133,13 +132,29 @@ export default function ResultPage() {
 
   return (
     <div className="page result-page">
-      <PrintHead
-        title="Portafoglio proposto"
-        meta={[
-          `Esecuzione ${result.runId} · ${formatDateTime(last.savedAt)}`,
-          `Hash problema ${truncateMiddle(result.problemHash, 14, 8)}`
-        ]}
-      />
+      {/* Intestazione del documento stampato: visibile solo in stampa/PDF. */}
+      <header className="print-head">
+        <span className="print-head__brand">
+          <img
+            className="print-head__logo"
+            src="/logo/logo-mark-128.png"
+            width={36}
+            height={36}
+            alt=""
+          />
+          <span className="print-head__word">
+            <strong>TEPO</strong>
+            <span>Trento Energy Portfolio Optimizer</span>
+          </span>
+        </span>
+        <span className="print-head__meta">
+          <span>Portafoglio proposto</span>
+          <span>
+            Esecuzione {result.runId} · {formatDateTime(last.savedAt)}
+          </span>
+          <span>Hash problema {truncateMiddle(result.problemHash, 14, 8)}</span>
+        </span>
+      </header>
 
       <PageHeader
         eyebrow="Sezione 03 · Decisione"
@@ -259,9 +274,11 @@ export default function ResultPage() {
         </span>
       </PageHeader>
 
-      <PrintHint>
-        Per includere tutte le motivazioni, espandi «Mostra tutti» prima di stampare.
-      </PrintHint>
+      <p className="result-print-hint">
+        Stampa / PDF in A4 con intestazione TEPO e margini. Se il browser aggiunge comunque URL o
+        data ai bordi, disattiva «Intestazioni e piè di pagina» nelle opzioni di stampa. Per
+        includere tutte le motivazioni, espandi «Mostra tutti» prima di stampare.
+      </p>
 
       <div className="audit-strip" role="group" aria-label="Dati di audit dell’esecuzione">
         <span className="audit-strip__item">

@@ -71,11 +71,11 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
       },
       {
         id: 'action-theme',
-        label: theme === 'light' ? 'Passa al tema Scuro' : 'Passa al tema Chiaro',
+        label: theme === 'light' ? 'Passa al tema Scura' : 'Passa al tema Chiara',
         hint: 'Cambia materiale, non layout',
         group: 'Azioni',
         icon: theme === 'light' ? 'moon' : 'sun',
-        keywords: 'tema chiaro scuro dark light',
+        keywords: 'tema chiara scura chiaro scuro dark light',
         run: () => toggle()
       },
       {

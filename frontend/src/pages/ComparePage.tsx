@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import { Icon } from '../components/ui/Icon';
-import { PrintHead, PrintHint } from '../components/ui/PrintHead';
 import {
   Badge,
   EmptyState,
@@ -244,81 +243,59 @@ export default function ComparePage() {
     { label: 'Interventi', value: formatSignedNumber(countDelta), delta: countDelta }
   ];
 
-  const metricRows: Array<{ label: string; a: string; b: string; delta: string }> = [
-    {
-      label: 'Budget',
-      a: formatEur(scenarioA.payload.budgetCents),
-      b: formatEur(scenarioB.payload.budgetCents),
-      delta: formatDeltaEur(scenarioB.payload.budgetCents - scenarioA.payload.budgetCents)
-    },
+  const metricRows: Array<{ label: string; a: string; b: string }> = [
+    { label: 'Budget', a: formatEur(scenarioA.payload.budgetCents), b: formatEur(scenarioB.payload.budgetCents) },
     {
       label: 'Obiettivo',
       a: objectiveLabel(scenarioA.payload.objective),
-      b: objectiveLabel(scenarioB.payload.objective),
-      delta: '—'
+      b: objectiveLabel(scenarioB.payload.objective)
     },
     {
       label: 'Investimento',
       a: formatEur(scenarioA.result.totalInvestmentCents),
-      b: formatEur(scenarioB.result.totalInvestmentCents),
-      delta: formatDeltaEur(investmentDelta)
+      b: formatEur(scenarioB.result.totalInvestmentCents)
     },
     {
       label: 'Budget residuo',
       a: formatEur(scenarioA.result.remainingBudgetCents),
-      b: formatEur(scenarioB.result.remainingBudgetCents),
-      delta: formatDeltaEur(
-        scenarioB.result.remainingBudgetCents - scenarioA.result.remainingBudgetCents
-      )
+      b: formatEur(scenarioB.result.remainingBudgetCents)
     },
     {
       label: 'Risparmio energetico',
       a: `${formatNumber(scenarioA.result.totalEnergySavingScaled)} kWh/anno`,
-      b: `${formatNumber(scenarioB.result.totalEnergySavingScaled)} kWh/anno`,
-      delta: energyDelta === 0 ? 'invariato' : `${formatSignedNumber(energyDelta)} kWh/anno`
+      b: `${formatNumber(scenarioB.result.totalEnergySavingScaled)} kWh/anno`
     },
     {
       label: 'Risparmio economico',
       a: `${formatEur(scenarioA.result.totalEconomicSavingCents)}/anno`,
-      b: `${formatEur(scenarioB.result.totalEconomicSavingCents)}/anno`,
-      delta: economicDelta === 0 ? 'invariato' : `${formatDeltaEur(economicDelta)}/anno`
+      b: `${formatEur(scenarioB.result.totalEconomicSavingCents)}/anno`
     },
     {
       label: 'CO₂ evitata',
       a: `${formatNumber(scenarioA.result.totalCo2ReductionScaled)} kg/anno`,
-      b: `${formatNumber(scenarioB.result.totalCo2ReductionScaled)} kg/anno`,
-      delta: co2Delta === 0 ? 'invariato' : `${formatSignedNumber(co2Delta)} kg/anno`
+      b: `${formatNumber(scenarioB.result.totalCo2ReductionScaled)} kg/anno`
     },
     {
       label: 'Interventi selezionati',
       a: String(scenarioA.result.selectedOptionsId.length),
-      b: String(scenarioB.result.selectedOptionsId.length),
-      delta: formatSignedNumber(countDelta)
+      b: String(scenarioB.result.selectedOptionsId.length)
     },
     {
       label: 'Stato solver',
       a: solverStatusLabel(scenarioA.result.solverStatus),
-      b: solverStatusLabel(scenarioB.result.solverStatus),
-      delta: '—'
+      b: solverStatusLabel(scenarioB.result.solverStatus)
     },
     {
       label: 'Ottimalità provata',
       a: scenarioA.result.optimalityProven ? 'Sì' : 'No',
-      b: scenarioB.result.optimalityProven ? 'Sì' : 'No',
-      delta: '—'
+      b: scenarioB.result.optimalityProven ? 'Sì' : 'No'
     },
     {
       label: 'Tie-break canonico',
       a: scenarioA.result.canonicalTieBreakCompleted ? 'Completato' : 'Non eseguito',
-      b: scenarioB.result.canonicalTieBreakCompleted ? 'Completato' : 'Non eseguito',
-      delta: '—'
+      b: scenarioB.result.canonicalTieBreakCompleted ? 'Completato' : 'Non eseguito'
     },
-    {
-      label: 'Salvato il',
-      a: formatDateTime(scenarioA.createdAt),
-      b: formatDateTime(scenarioB.createdAt),
-      delta: '—'
-    }
+    { label: 'Salvato il', a: formatDateTime(scenarioA.createdAt), b: formatDateTime(scenarioB.createdAt) }
   ];
 
   const optionName = (optionId: string): string => optionMap.get(optionId)?.name ?? optionId;
@@ -333,16 +310,7 @@ export default function ComparePage() {
   };
 
   return (
-    <div className="page compare-page">
-      <PrintHead
-        title="Confronto scenari"
-        meta={[
-          `Scenario A: ${scenarioA.name} · salvato il ${formatDateTime(scenarioA.createdAt)}`,
-          `Scenario B: ${scenarioB.name} · salvato il ${formatDateTime(scenarioB.createdAt)}`,
-          `Delta calcolati come B − A · stampato il ${formatDateTime(new Date().toISOString())}`
-        ]}
-      />
-
+    <div className="page">
       <PageHeader
         eyebrow="Sezione 04 · Decisione"
         title="Confronto scenari"
@@ -364,17 +332,14 @@ export default function ComparePage() {
             <button
               type="button"
               className="btn btn--primary btn--sm"
-              title="Stampa o salva in PDF il confronto in A4 con intestazione TEPO"
               onClick={() => window.print()}
             >
               <Icon name="printer" size={13} />
-              Stampa / PDF
+              Stampa
             </button>
           </>
         }
       />
-
-      <PrintHint />
 
       {optionsMismatch && (
         <Notice tone="warn" title="Gli scenari hanno obiettivi diversi" role="status">
@@ -386,32 +351,32 @@ export default function ComparePage() {
 
       <StatGrid>
         <Stat
-          label="Delta investimento (B − A)"
+          label="Δ Investimento"
           value={formatDeltaEur(investmentDelta)}
-          hint="Scenario B meno Scenario A"
+          hint="B − A"
           tone={deltaTone(investmentDelta, false)}
         />
         <Stat
-          label="Delta risparmio energetico (B − A)"
+          label="Δ Risparmio energetico"
           value={formatSignedNumber(energyDelta)}
           unit="kWh/anno"
-          hint="Scenario B meno Scenario A"
+          hint="B − A"
           tone={deltaTone(energyDelta, true)}
         />
         <Stat
-          label="Delta risparmio economico (B − A)"
+          label="Δ Risparmio economico"
           value={formatDeltaEur(economicDelta)}
-          hint="Scenario B meno Scenario A"
+          hint="B − A"
           tone={deltaTone(economicDelta, true)}
         />
         <Stat
-          label="Delta CO₂ evitata (B − A)"
+          label="Δ CO₂ evitata"
           value={formatSignedNumber(co2Delta)}
           unit="kg/anno"
-          hint="Scenario B meno Scenario A"
+          hint="B − A"
           tone={deltaTone(co2Delta, true)}
         />
-        <Stat label="Delta interventi (B − A)" value={formatSignedNumber(countDelta)} hint="Scenario B meno Scenario A" />
+        <Stat label="Δ Interventi" value={formatSignedNumber(countDelta)} hint="B − A" />
       </StatGrid>
 
       <section
@@ -451,9 +416,6 @@ export default function ComparePage() {
                 <th scope="col" className="num">
                   Scenario B
                 </th>
-                <th scope="col" className="num">
-                  Delta (B − A)
-                </th>
               </tr>
             </thead>
             <tbody>
@@ -462,7 +424,6 @@ export default function ComparePage() {
                   <td>{row.label}</td>
                   <td className="num">{row.a}</td>
                   <td className="num">{row.b}</td>
-                  <td className="num">{row.delta}</td>
                 </tr>
               ))}
             </tbody>

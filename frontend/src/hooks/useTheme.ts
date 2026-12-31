@@ -23,7 +23,7 @@ export function applyTheme(theme: Theme): void {
 }
 
 export function registerLabel(theme: Theme): string {
-  return theme === 'dark' ? 'Scuro' : 'Chiaro';
+  return theme === 'dark' ? 'Scura' : 'Chiara';
 }
 
 export function useTheme(): {
