@@ -346,7 +346,7 @@ export default function MapPage() {
               )}
               {!buildingsQuery.loading && rows.length > 0 && (
                 <div className="map-layer-row" role="group" aria-label="Livello base della mappa">
-                  <span className="map-toolbar__label map-toolbar__label--layer">
+                  <span className="map-toolbar__label">
                     <Icon name="layers" size={13} /> Livello
                   </span>
                   <button
