@@ -25,13 +25,11 @@ import {
 import { Icon } from '../components/ui/Icon';
 import AiAssistantPanel from '../components/AiAssistantPanel';
 import CandidateSelection from '../components/scenario/CandidateSelection';
+import { DEMO_INCOMPATIBILITIES, DEMO_PREREQUISITES } from '../lib/demoConstraints';
 import ConstraintsPanel from '../components/scenario/ConstraintsPanel';
 import '../styles/pages/scenario.css';
 
-// Vincoli demo (F-01): fissi nel dataset, inviati a ogni ottimizzazione, in sola lettura.
 const SCENARIO_ID = 'SCN-DEMO';
-const DEMO_INCOMPATIBILITIES: string[][] = [['OPT-001', 'OPT-021']];
-const DEMO_PREREQUISITES: string[][] = [['OPT-014', 'OPT-013']];
 const DEFAULT_BUDGET_EUR = 500_000;
 
 // Candidati del percorso demo documentato in docs/demo.md.
