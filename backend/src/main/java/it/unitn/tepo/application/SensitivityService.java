@@ -42,6 +42,7 @@ public class SensitivityService {
                           long baseBudgetCents,
                           Objective objective,
                           Set<String> candidateOptionIds,
+                          List<ScenarioConstraint> constraints,
                           int points,
                           double minFactor,
                           double maxFactor) {
@@ -68,6 +69,15 @@ public class SensitivityService {
         }
         if (minFactor >= maxFactor) {
             throw new IllegalArgumentException("minFactor deve essere < maxFactor");
+        }
+        // Stessi vincoli dello scenario dell'ottimizzazione principale; il budget
+        // è la variabile dello sweep, quindi non deve arrivare tra i vincoli.
+        List<ScenarioConstraint> scenarioConstraints = constraints == null ? List.of() : constraints;
+        for (ScenarioConstraint c : scenarioConstraints) {
+            if (c instanceof ScenarioConstraint.BudgetConstraint) {
+                throw new IllegalArgumentException(
+                        "BudgetConstraint non ammesso tra i vincoli: il budget varia lungo lo sweep");
+            }
         }
 
         // Caricamento candidati (stessa logica di OptimizationService)
@@ -115,7 +125,7 @@ public class SensitivityService {
                     objective,
                     1,
                     candidates,
-                    List.of(new ScenarioConstraint.BudgetConstraint(budget))
+                    pointConstraints(scenarioConstraints, budget)
             );
 
             OptimizationResult r;
@@ -170,6 +180,13 @@ public class SensitivityService {
                 List.copyOf(new TreeSet<>(neverSelected)),
                 List.copyOf(new TreeSet<>(swing))
         );
+    }
+
+    private static List<ScenarioConstraint> pointConstraints(
+            List<ScenarioConstraint> scenarioConstraints, long budget) {
+        List<ScenarioConstraint> all = new ArrayList<>(scenarioConstraints);
+        all.add(new ScenarioConstraint.BudgetConstraint(budget));
+        return all;
     }
 
     // DTO

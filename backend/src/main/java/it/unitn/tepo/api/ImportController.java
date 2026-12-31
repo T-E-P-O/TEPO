@@ -1,6 +1,7 @@
 package it.unitn.tepo.api;
 
 import it.unitn.tepo.application.BuildingRepository;
+import it.unitn.tepo.application.CatalogRevisionService;
 import it.unitn.tepo.application.InterventionOptionRepository;
 import it.unitn.tepo.domain.Building;
 import it.unitn.tepo.domain.DataProvenance;
@@ -26,10 +27,13 @@ public class ImportController {
 
     private final BuildingRepository buildingRepo;
     private final InterventionOptionRepository optionRepo;
+    private final CatalogRevisionService catalogRevisionService;
 
-    public ImportController(BuildingRepository b, InterventionOptionRepository o) {
+    public ImportController(BuildingRepository b, InterventionOptionRepository o,
+                            CatalogRevisionService catalogRevisionService) {
         this.buildingRepo = b;
         this.optionRepo = o;
+        this.catalogRevisionService = catalogRevisionService;
     }
 
     @PostMapping("/buildings/validate")
@@ -128,6 +132,9 @@ public class ImportController {
             inserted++;
         }
 
+        if (inserted > 0) {
+            catalogRevisionService.bump();
+        }
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("inserted", inserted);
         body.put("skipped", skipped);

@@ -38,7 +38,7 @@ Progetto accademico sviluppato per il corso di **Ingegneria del Software** dell'
 - **Ottimizzazione Esatta con OR-Tools CP-SAT:** Risoluzione certificata del problema di Knapsack/MILP binario con tie-break lessicografico canonico a 4 passi (massimizzazione obiettivo $\to$ minimizzazione costo $\to$ minimizzazione numero interventi $\to$ selezione lessicografica deterministica).
 - **Motore di Spiegazione Deterministico:** Reason code chiari e verificabili per ogni intervento incluso o escluso (barriere locali di budget, incompatibilità o saturazione vincoli).
 - **Confronto Scenari What-If (Slot A / B):** Analisi comparativa affiancata con calcolo automatico dei delta ($B - A$) su spesa, risparmio kWh, risparmio economico ed emissioni evitate.
-- **Analisi di Sensibilità sul Budget:** Sweep deterministico su griglia configurabile (da 3 a 51 punti) per classificare gli interventi in *stabili* (sempre selezionati / mai selezionati) o *oscillanti*.
+- **Analisi di Sensibilità sul Budget:** Sweep deterministico su griglia configurabile (da 3 a 51 punti) per classificare gli interventi in *stabili* (sempre selezionati / mai selezionati) o *oscillanti*. Ogni punto dello sweep applica gli stessi vincoli dello scenario (incompatibilità, prerequisiti, numero massimo) dell'ottimizzazione principale, con il solo budget variabile.
 - **Importazione Dati da CSV:** Procedura guidata in tre passi (Contenuto, Validazione a secco con anteprima e motivi di scarto, Import) con parsing robusto di separatori, codifiche e quote.
 - **Assistente AI con Fallback Deterministico:** Modulo opzionale human-in-the-loop per tradurre richieste in linguaggio naturale in parametri di scenario. L'AI non scrive mai sul database e non applica modifiche senza conferma esplicita dell'utente.
 
@@ -53,11 +53,11 @@ L'architettura di TEPO è stata selezionata per soddisfare i rigorosi requisiti 
 | **Backend** | Java 21, Spring Boot 3.3.4 | Robustezza enterprise, gestione avanzata dei thread e runtime nativo per il solver. |
 | **Ottimizzatore** | Google OR-Tools CP-SAT 9.11 | Risoluzione esatta del modello binario con vincoli lineari e logici; tie-break canonico in quattro passi (obiettivo, costo minimo, numero minimo di interventi, selezione lessicografica). |
 | **Database** | PostgreSQL 16 | Vincoli di integrità referenziale (`FOREIGN KEY`, incompatibilità, prerequisiti) e transazionalità ACID. |
-| **Migrazioni** | Flyway | Evoluzione deterministica e versionata dello schema relazionale (`V1__init.sql`, `V2__optimization_runs.sql`). |
+| **Migrazioni** | Flyway | Evoluzione deterministica e versionata dello schema relazionale (`V1__init.sql`, `V2__optimization_runs.sql`, `V3__snapshot_run_immutabile.sql`). |
 | **Frontend** | React 18, TypeScript, Vite | UI reattiva, tipizzazione statica completa a tempo di compilazione senza errori di runtime. |
 | **Design System** | Strumento Civico (CSS puro) | Doppio registro visivo (*Relazione* carta / *Sala operativa* grafite), progettato seguendo le linee guida WCAG 2.1 AA (contrasti e focus verificati manualmente; audit automatico non eseguito). |
 | **Mappe** | Leaflet + OpenStreetMap (CartoDB opzionale) | Rendering cartografico georeferenziato ad alte prestazioni e supporto temi chiaro/scuro. |
-| **API Docs** | springdoc-openapi (Swagger UI) | Documentazione interattiva OpenAPI v3 accessibile direttamente a runtime. |
+| **API Docs** | springdoc-openapi (Swagger UI) | Documentazione interattiva OpenAPI v3 a runtime in locale; disabilitata nella demo pubblica (vedi «Sicurezza della demo pubblica»). |
 | **Infrastruttura** | Docker Compose, Render Blueprint | Containerizzazione multi-stage per collaudo locale e deploy su cloud PaaS. |
 
 ---
@@ -141,6 +141,17 @@ L'applicazione è distribuita e attiva in ambiente demo su Render all'indirizzo:
 Il repository include il file di specifica `render.yaml` conforme ai Blueprint Infrastructure-as-Code di Render per orchestrare:
 1. un **unico Web Service Docker** full-stack (Spring Boot, che serve anche il bundle React) con porta dinamica `${PORT:8080}` e health check su `/api/scenarios/ping`;
 2. un **database PostgreSQL esterno** (Render/Neon) collegato tramite `DATABASE_URL`, `DB_USERNAME` e `DB_PASSWORD`.
+
+---
+
+## Sicurezza della demo pubblica
+
+Decisione per la demo su https://tepo.onrender.com (dati sintetici dichiarati), in attesa del login di backoffice:
+
+- **Swagger disabilitato in demo:** il profilo `demo` spegne Swagger UI e `/v3/api-docs`; la specifica API di consegna è il file `oas3.yaml` nella radice del repository. Swagger resta disponibile solo in locale.
+- **CORS ristretto:** la demo serve la SPA dalla stessa origine e non ammette origini CORS di default; le origini `localhost` di Vite valgono solo in sviluppo locale. Origini aggiuntive si configurano con `TEPO_CORS_ALLOWED_ORIGINS`.
+- **Scritture del catalogo protette:** import CSV, creazione di edifici e interventi e metodi `PUT`/`PATCH`/`DELETE` richiedono l'intestazione `X-Admin-Token` con il token da variabile d'ambiente `TEPO_ADMIN_TOKEN`. Senza token configurato sul server le scritture sono disabilitate (fail-closed): un visitatore non può svuotare né alterare il catalogo.
+- **Letture e calcolo pubblici:** consultazione, ottimizzazione, analisi di sensibilità e proposta AI restano pubbliche perché servono alla valutazione e non modificano il catalogo.
 
 ---
 

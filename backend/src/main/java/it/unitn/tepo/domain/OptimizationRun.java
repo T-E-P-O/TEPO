@@ -62,6 +62,13 @@ public class OptimizationRun {
     @Column(name = "explanations_json", columnDefinition = "TEXT")
     private String explanationsJson;
 
+    // Snapshot immutabile dei candidati usati dal run (JSON), indipendente dal catalogo corrente.
+    @Column(name = "candidates_json", columnDefinition = "TEXT")
+    private String candidatesJson;
+
+    @Column(name = "catalog_revision", nullable = false)
+    private long catalogRevision;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
 
@@ -102,6 +109,10 @@ public class OptimizationRun {
     public void setExcludedOptionsJson(String v) { this.excludedOptionsJson = v; }
     public String getExplanationsJson() { return explanationsJson; }
     public void setExplanationsJson(String v) { this.explanationsJson = v; }
+    public String getCandidatesJson() { return candidatesJson; }
+    public void setCandidatesJson(String v) { this.candidatesJson = v; }
+    public long getCatalogRevision() { return catalogRevision; }
+    public void setCatalogRevision(long v) { this.catalogRevision = v; }
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
 }

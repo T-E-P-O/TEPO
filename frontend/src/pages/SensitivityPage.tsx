@@ -15,6 +15,7 @@ import { SelectionHeatmapPanel } from '../components/sensitivity/SelectionHeatma
 import { ResultsTablePanel } from '../components/sensitivity/ResultsTablePanel';
 import { StabilitySection } from '../components/sensitivity/StabilitySection';
 import { fetchInterventions, runSensitivityBudget } from '../services/api';
+import { DEMO_INCOMPATIBILITIES, DEMO_PREREQUISITES } from '../lib/demoConstraints';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { formatEur } from '../lib/format';
 import {
@@ -132,7 +133,12 @@ export default function SensitivityPage() {
         candidateOptionIds: selectedIds,
         points,
         minFactor,
-        maxFactor
+        maxFactor,
+        // Stessi vincoli demo dello scenario: lo sweep non deve contraddirlo.
+        incompatibilities: DEMO_INCOMPATIBILITIES,
+        prerequisites: DEMO_PREREQUISITES,
+        maxNumber: null,
+        maxNumberOptionIds: []
       });
       setResult(next);
     } catch (cause) {

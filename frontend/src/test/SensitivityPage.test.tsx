@@ -79,9 +79,13 @@ describe('SensitivityPage', () => {
   });
 
   it('esegue l\'analisi e mostra i risultati', async () => {
-    stubFetch((url) => {
+    let sensitivityBody: any = null;
+    stubFetch((url, init) => {
       if (url.includes('/api/interventions')) return okJson(FAKE_INTERVENTIONS);
-      if (url.includes('/api/sensitivity/')) return okJson(FAKE_RESULT);
+      if (url.includes('/api/sensitivity/')) {
+        sensitivityBody = JSON.parse(String(init?.body));
+        return okJson(FAKE_RESULT);
+      }
       return notOk('unexpected');
     });
 
@@ -108,6 +112,10 @@ describe('SensitivityPage', () => {
     expect(screen.getByRole('heading', { name: /Sempre selezionati \(1\)/i })).toBeInTheDocument();
     // Il titolo "Oscillanti" con contatore
     expect(screen.getByRole('heading', { name: /Oscillanti \(1\)/i })).toBeInTheDocument();
+
+    // Lo sweep riceve gli stessi vincoli demo dello scenario (#31).
+    expect(sensitivityBody.incompatibilities).toEqual([['OPT-001', 'OPT-021']]);
+    expect(sensitivityBody.prerequisites).toEqual([['OPT-014', 'OPT-013']]);
   });
 
   it('mostra errore se la chiamata fallisce', async () => {
