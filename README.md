@@ -57,7 +57,7 @@ L'architettura di TEPO è stata selezionata per soddisfare i rigorosi requisiti 
 | **Frontend** | React 18, TypeScript, Vite | UI reattiva, tipizzazione statica completa a tempo di compilazione senza errori di runtime. |
 | **Design System** | Strumento Civico (CSS puro) | Doppio registro visivo (*Relazione* carta / *Sala operativa* grafite), progettato seguendo le linee guida WCAG 2.1 AA (contrasti e focus verificati manualmente; audit automatico non eseguito). |
 | **Mappe** | Leaflet + OpenStreetMap (CartoDB opzionale) | Rendering cartografico georeferenziato ad alte prestazioni e supporto temi chiaro/scuro. |
-| **API Docs** | springdoc-openapi (Swagger UI) | Documentazione interattiva OpenAPI v3 accessibile direttamente a runtime. |
+| **API Docs** | springdoc-openapi (Swagger UI) | Documentazione interattiva OpenAPI v3 a runtime in locale; disabilitata nella demo pubblica (vedi «Sicurezza della demo pubblica»). |
 | **Infrastruttura** | Docker Compose, Render Blueprint | Containerizzazione multi-stage per collaudo locale e deploy su cloud PaaS. |
 
 ---
@@ -141,6 +141,17 @@ L'applicazione è distribuita e attiva in ambiente demo su Render all'indirizzo:
 Il repository include il file di specifica `render.yaml` conforme ai Blueprint Infrastructure-as-Code di Render per orchestrare:
 1. un **unico Web Service Docker** full-stack (Spring Boot, che serve anche il bundle React) con porta dinamica `${PORT:8080}` e health check su `/api/scenarios/ping`;
 2. un **database PostgreSQL esterno** (Render/Neon) collegato tramite `DATABASE_URL`, `DB_USERNAME` e `DB_PASSWORD`.
+
+---
+
+## Sicurezza della demo pubblica
+
+Decisione per la demo su https://tepo.onrender.com (dati sintetici dichiarati), in attesa del login di backoffice:
+
+- **Swagger disabilitato in demo:** il profilo `demo` spegne Swagger UI e `/v3/api-docs`; la specifica API di consegna è il file `oas3.yaml` nella radice del repository. Swagger resta disponibile solo in locale.
+- **CORS ristretto:** la demo serve la SPA dalla stessa origine e non ammette origini CORS di default; le origini `localhost` di Vite valgono solo in sviluppo locale. Origini aggiuntive si configurano con `TEPO_CORS_ALLOWED_ORIGINS`.
+- **Scritture del catalogo protette:** import CSV, creazione di edifici e interventi e metodi `PUT`/`PATCH`/`DELETE` richiedono l'intestazione `X-Admin-Token` con il token da variabile d'ambiente `TEPO_ADMIN_TOKEN`. Senza token configurato sul server le scritture sono disabilitate (fail-closed): un visitatore non può svuotare né alterare il catalogo.
+- **Letture e calcolo pubblici:** consultazione, ottimizzazione, analisi di sensibilità e proposta AI restano pubbliche perché servono alla valutazione e non modificano il catalogo.
 
 ---
 
