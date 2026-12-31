@@ -165,7 +165,7 @@ describe('ScenarioBuilder', () => {
     vi.unstubAllGlobals();
   });
 
-  it('mostra parametri, vincoli demo leggibili e nota di metodo', async () => {
+  it('mostra parametri senza vincoli demo fissi', async () => {
     stubApi();
     renderPage();
 
@@ -175,19 +175,8 @@ describe('ScenarioBuilder', () => {
 
     await screen.findByText('LED scuola 1');
 
-    expect(screen.getByText('Vincoli applicati')).toBeInTheDocument();
-    expect(screen.getByText('Incompatibilità')).toBeInTheDocument();
-    expect(screen.getByText('Prerequisiti')).toBeInTheDocument();
-
-    const constraints = screen.getByText('Vincoli applicati').closest('.panel');
-    expect(constraints).not.toBeNull();
-    const constraintsScope = within(constraints as HTMLElement);
-    expect(constraintsScope.getByText(/OPT-001/)).toBeInTheDocument();
-    expect(constraintsScope.getByText(/FV scuola 1/)).toBeInTheDocument();
-    expect(constraintsScope.getByText(/OPT-014/)).toBeInTheDocument();
-    expect(constraintsScope.getByText(/PdC scuola 7/)).toBeInTheDocument();
-
-    expect(constraintsScope.getByText(/L'analisi di sensibilità non li riporta/)).toBeInTheDocument();
+    expect(screen.queryByText('Vincoli applicati')).not.toBeInTheDocument();
+    expect(screen.getByText(/Nessun vincolo inventato/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Apri$/i })).toBeInTheDocument();
   });
 
@@ -277,7 +266,7 @@ describe('ScenarioBuilder', () => {
     expect(mocks.navigate).not.toHaveBeenCalled();
   });
 
-  it('invia il payload con i vincoli demo, salva e naviga al risultato', async () => {
+  it('invia il payload senza vincoli inventati, salva e naviga al risultato', async () => {
     const fetchMock = stubApi();
     await renderReady();
 
@@ -299,8 +288,8 @@ describe('ScenarioBuilder', () => {
     expect(body).toMatchObject({
       budgetCents: 50_000_000,
       objective: 'ENERGY_SAVING',
-      incompatibilities: [['OPT-001', 'OPT-021']],
-      prerequisites: [['OPT-014', 'OPT-013']],
+      incompatibilities: [],
+      prerequisites: [],
       maxNumber: null,
       maxNumberOptionIds: [],
       includeOptionIds: [],
