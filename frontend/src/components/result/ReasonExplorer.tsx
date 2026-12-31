@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 
 import { Chip, Field } from '../ui/primitives';
+import { IconSwap } from '../ui/Icon';
 import { formatEur, formatKwh } from '../../lib/format';
 import {
   pluralize,
@@ -219,6 +220,7 @@ export function ReasonExplorer({ result, optionMap, buildingMap }: ReasonExplore
             aria-expanded={expanded}
             onClick={() => setExpanded((current) => !current)}
           >
+            <IconSwap name={expanded ? 'chevron-up' : 'chevron-down'} size={13} />
             {expanded ? 'Mostra meno' : `Mostra tutti (${filtered.length})`}
           </button>
         )}
