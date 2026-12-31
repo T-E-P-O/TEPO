@@ -13,7 +13,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.when;
 
-// Test del parser a regole sui casi storici: suffissi k/mln, anni, decimali e default.
+// Test del parser a regole: suffissi k/mln, anni, decimali, mancanti senza default.
 class RuleBasedAiAssistantTest {
 
     private InterventionOptionRepository repo;
@@ -84,20 +84,19 @@ class RuleBasedAiAssistantTest {
     // propose: comportamento end-to-end
 
     @Test
-    void proposeUsesDefaultWhenNoBudget() {
+    void proposeLeavesBudgetMissingWhenNotStated() {
         ScenarioProposal p = assistant.propose("voglio ridurre la co2");
-        assertEquals(RuleBasedAiAssistant.DEFAULT_BUDGET_CENTS, p.budgetCents());
+        assertNull(p.budgetCents(), "Nessun budget inventato come proposta");
         assertEquals(Objective.CO2_REDUCTION, p.objective());
-        assertTrue(p.explanation().contains("default"),
-                "La proposta deve spiegare che il budget è un default: " + p.explanation());
+        assertTrue(p.missingInformation().stream().anyMatch(m -> m.startsWith("Budget:")),
+                "Il budget mancante va chiesto: " + p.missingInformation());
     }
 
     @Test
     void proposeExplainsParsedBudget() {
         ScenarioProposal p = assistant.propose("budget 500k");
         assertEquals(50_000_000L, p.budgetCents());
-        assertFalse(p.explanation().contains("default"),
-                "Non deve dichiarare default quando il budget è riconosciuto: " + p.explanation());
+        assertTrue(p.missingInformation().stream().noneMatch(m -> m.startsWith("Budget:")));
     }
 
     @Test
@@ -115,8 +114,16 @@ class RuleBasedAiAssistantTest {
     }
 
     @Test
-    void proposeDefaultsToEnergyObjective() {
+    void proposeLeavesObjectiveMissingWhenNotStated() {
         ScenarioProposal p = assistant.propose("voglio efficientare");
+        assertNull(p.objective(), "Nessun obiettivo di default presentato come scelta");
+        assertTrue(p.missingInformation().stream().anyMatch(m -> m.startsWith("Obiettivo:")));
+    }
+
+    @Test
+    void proposeDetectsEnergyObjectiveWhenStated() {
+        ScenarioProposal p = assistant.propose("risparmio energetico con budget 200k");
         assertEquals(Objective.ENERGY_SAVING, p.objective());
+        assertTrue(p.missingInformation().isEmpty());
     }
 }

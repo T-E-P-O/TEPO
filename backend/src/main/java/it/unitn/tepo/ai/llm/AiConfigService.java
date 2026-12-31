@@ -1,33 +1,36 @@
 package it.unitn.tepo.ai.llm;
 
 import it.unitn.tepo.application.AiAuditRepository;
-import it.unitn.tepo.application.AiConfigRepository;
+import it.unitn.tepo.application.AiProviderConfigRepository;
 import it.unitn.tepo.domain.AiAuditEvent;
-import it.unitn.tepo.domain.AiConfig;
+import it.unitn.tepo.domain.AiProviderConfig;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 
-// Risolve la configurazione AI effettiva (env > db > nessuna) a ogni uso,
-// cosi un salvataggio da UI vale senza riavvio. La chiave in chiaro esiste
-// solo in memoria lato server e non esce mai da questo servizio verso le API.
+// Configurazioni AI salvate da UI: una per provider, una sola attiva.
+// Risolve la configurazione effettiva (env > attiva salvata > nessuna) a ogni
+// uso, così salvataggio e cambio provider valgono senza riavvio. La chiave in
+// chiaro esiste solo in memoria lato server e non esce mai verso le API:
+// fuori vanno solo stato e ultime 4 cifre.
 @Service
 public class AiConfigService {
 
     private static final Logger log = LoggerFactory.getLogger(AiConfigService.class);
-    private static final int SINGLETON_ID = 1;
     private static final int AUDIT_DETAIL_MAX = 8000;
 
     private final AiProviderProperties props;
-    private final AiConfigRepository configRepo;
+    private final AiProviderConfigRepository configRepo;
     private final AiAuditRepository auditRepo;
 
     public AiConfigService(AiProviderProperties props,
-                           AiConfigRepository configRepo,
+                           AiProviderConfigRepository configRepo,
                            AiAuditRepository auditRepo) {
         this.props = props;
         this.configRepo = configRepo;
@@ -57,8 +60,27 @@ public class AiConfigService {
         }
     }
 
+    // apiKey: null = invariata, "" = rimozione, valore = nuova chiave.
+    // activate: rende questa configurazione quella attiva dopo il salvataggio.
     public record SaveCommand(String provider, String endpoint, String model,
-                              String apiKey, Boolean aggregateOnly) {}
+                              String apiKey, Boolean aggregateOnly, boolean activate) {
+        public SaveCommand(String provider, String endpoint, String model,
+                           String apiKey, Boolean aggregateOnly) {
+            this(provider, endpoint, model, apiKey, aggregateOnly, true);
+        }
+    }
+
+    // Vista pubblica di una configurazione salvata: mai la chiave.
+    public record SavedConfig(
+            String provider,
+            String endpoint,
+            String model,
+            boolean keyConfigured,
+            String keyLast4,
+            boolean aggregateOnly,
+            boolean active,
+            Instant updatedAt
+    ) {}
 
     public EffectiveConfig effective() {
         if (props.isEnvConfigured()) {
@@ -68,17 +90,20 @@ public class AiConfigService {
                     props.getModel(), key, "env", props.isAggregateOnly(),
                     !key.isBlank(), last4(key));
         }
-        Optional<AiConfig> stored = configRepo.findById(SINGLETON_ID);
-        if (stored.isPresent()) {
-            AiConfig c = stored.get();
-            String key = AiKeyCipher.decrypt(c.getApiKeyCiphertext(), props.getMasterKey());
-            boolean keyConfigured = c.getApiKeyCiphertext() != null
-                    && !c.getApiKeyCiphertext().isBlank();
-            return new EffectiveConfig(c.getProvider(), c.getEndpoint(), c.getModel(),
-                    key == null ? "" : key, "db", c.isAggregateOnly(),
-                    keyConfigured, c.getApiKeyLast4());
+        Optional<AiProviderConfig> active = configRepo.findByActiveTrue();
+        if (active.isPresent()) {
+            return toEffective(active.get());
         }
         return new EffectiveConfig(null, null, null, "", "none", true, false, null);
+    }
+
+    public List<SavedConfig> savedConfigs() {
+        return configRepo.findAllByOrderByProviderAsc().stream()
+                .map(c -> new SavedConfig(c.getProvider(), c.getEndpoint(), c.getModel(),
+                        c.getApiKeyCiphertext() != null && !c.getApiKeyCiphertext().isBlank(),
+                        c.getApiKeyLast4(), c.isAggregateOnly(), c.isActive(),
+                        c.getUpdatedAt()))
+                .toList();
     }
 
     @Transactional
@@ -89,42 +114,64 @@ public class AiConfigService {
         if (model.isBlank() || model.length() > 256) {
             throw new IllegalArgumentException("Modello AI mancante o troppo lungo");
         }
-        AiConfig config = configRepo.findById(SINGLETON_ID).orElseGet(AiConfig::new);
-        config.setId(SINGLETON_ID);
+        AiProviderConfig config = configRepo.findById(preset.id())
+                .orElseGet(AiProviderConfig::new);
+        boolean wasActive = config.isActive();
         config.setProvider(preset.id());
         config.setEndpoint(endpoint);
         config.setModel(model);
         config.setAggregateOnly(cmd.aggregateOnly() == null || cmd.aggregateOnly());
-        // apiKey: null = invariata, "" = rimozione, valore = nuova chiave cifrata.
-        String keyChange = "invariata";
-        if (cmd.apiKey() != null) {
-            String key = cmd.apiKey().trim();
-            if (key.isEmpty()) {
-                config.setApiKeyCiphertext(null);
-                config.setApiKeyLast4(null);
-                keyChange = "rimossa";
-            } else {
-                if (key.length() > 512) {
-                    throw new IllegalArgumentException("Chiave API troppo lunga");
-                }
-                config.setApiKeyCiphertext(AiKeyCipher.encrypt(key, props.getMasterKey()));
-                config.setApiKeyLast4(last4(key));
-                keyChange = "aggiornata";
-            }
-        }
+        String keyChange = applyKey(config, cmd.apiKey());
         config.setUpdatedAt(Instant.now());
+        if (cmd.activate() || wasActive || configRepo.findByActiveTrue().isEmpty()) {
+            deactivateOthers(preset.id());
+            config.setActive(true);
+        }
         configRepo.save(config);
         audit("CONFIG_SAVED", "admin", preset.id(), model,
                 "endpoint=" + endpoint + " chiave=" + keyChange
-                        + " soloAggregati=" + config.isAggregateOnly());
-        log.info("Configurazione AI salvata: provider={} modello={} chiave={}",
-                preset.id(), model, keyChange);
+                        + " soloAggregati=" + config.isAggregateOnly()
+                        + " attiva=" + config.isActive());
+        log.info("Configurazione AI salvata: provider={} modello={} chiave={} attiva={}",
+                preset.id(), model, keyChange, config.isActive());
+        return effective();
+    }
+
+    // Cambio provider con una azione: la configurazione deve già essere salvata.
+    @Transactional
+    public EffectiveConfig activate(String provider) {
+        AiProviders.Preset preset = AiProviders.preset(provider);
+        AiProviderConfig config = configRepo.findById(preset.id())
+                .orElseThrow(() -> new NoSuchElementException(
+                        "Nessuna configurazione salvata per questo provider: salvala prima."));
+        deactivateOthers(preset.id());
+        config.setActive(true);
+        config.setUpdatedAt(Instant.now());
+        configRepo.save(config);
+        audit("CONFIG_ACTIVATED", "admin", preset.id(), config.getModel(), "attiva=true");
+        log.info("Provider AI attivo: {}", preset.id());
+        return effective();
+    }
+
+    // Rimozione di una singola configurazione; se era attiva, nessuna attiva
+    // resta e l'assistente torna alle regole locali.
+    @Transactional
+    public EffectiveConfig remove(String provider) {
+        AiProviders.Preset preset = AiProviders.preset(provider);
+        AiProviderConfig config = configRepo.findById(preset.id())
+                .orElseThrow(() -> new NoSuchElementException(
+                        "Nessuna configurazione salvata per questo provider."));
+        boolean wasActive = config.isActive();
+        configRepo.delete(config);
+        audit("CONFIG_REMOVED", "admin", preset.id(), config.getModel(),
+                "eraAttiva=" + wasActive);
+        log.info("Configurazione AI rimossa: provider={} eraAttiva={}", preset.id(), wasActive);
         return effective();
     }
 
     // Configurazione candidata per il test di connessione, senza salvare nulla.
-    // Senza chiave nel form si riusa quella salvata solo se l'endpoint coincide
-    // con quello effettivo: mai inviare la chiave salvata a un endpoint diverso.
+    // Senza chiave nel form si riusa quella salvata per lo stesso provider solo
+    // se l'endpoint coincide: mai inviare una chiave salvata a un endpoint diverso.
     public EffectiveConfig candidate(SaveCommand cmd) {
         if (cmd == null || cmd.provider() == null || cmd.provider().isBlank()) {
             return effective();
@@ -137,9 +184,11 @@ public class AiConfigService {
         }
         String key = cmd.apiKey() == null ? "" : cmd.apiKey().trim();
         if (key.isBlank()) {
-            EffectiveConfig current = effective();
-            if (endpoint.equals(current.endpoint())) {
-                key = current.apiKey() == null ? "" : current.apiKey();
+            Optional<AiProviderConfig> stored = configRepo.findById(preset.id());
+            if (stored.isPresent() && endpoint.equals(stored.get().getEndpoint())) {
+                String decrypted = AiKeyCipher.decrypt(
+                        stored.get().getApiKeyCiphertext(), props.getMasterKey());
+                key = decrypted == null ? "" : decrypted;
             }
         }
         return new EffectiveConfig(preset.id(), endpoint, model, key, "candidate",
@@ -164,6 +213,40 @@ public class AiConfigService {
     static String last4(String key) {
         if (key == null || key.length() < 4) return null;
         return key.substring(key.length() - 4);
+    }
+
+    private EffectiveConfig toEffective(AiProviderConfig config) {
+        String key = AiKeyCipher.decrypt(config.getApiKeyCiphertext(), props.getMasterKey());
+        boolean keyConfigured = config.getApiKeyCiphertext() != null
+                && !config.getApiKeyCiphertext().isBlank();
+        return new EffectiveConfig(config.getProvider(), config.getEndpoint(), config.getModel(),
+                key == null ? "" : key, "db", config.isAggregateOnly(),
+                keyConfigured, config.getApiKeyLast4());
+    }
+
+    private String applyKey(AiProviderConfig config, String apiKey) {
+        if (apiKey == null) return "invariata";
+        String key = apiKey.trim();
+        if (key.isEmpty()) {
+            config.setApiKeyCiphertext(null);
+            config.setApiKeyLast4(null);
+            return "rimossa";
+        }
+        if (key.length() > 512) {
+            throw new IllegalArgumentException("Chiave API troppo lunga");
+        }
+        config.setApiKeyCiphertext(AiKeyCipher.encrypt(key, props.getMasterKey()));
+        config.setApiKeyLast4(last4(key));
+        return "aggiornata";
+    }
+
+    private void deactivateOthers(String providerToKeep) {
+        for (AiProviderConfig other : configRepo.findAll()) {
+            if (other.isActive() && !other.getProvider().equals(providerToKeep)) {
+                other.setActive(false);
+                configRepo.save(other);
+            }
+        }
     }
 
     private static String inferProvider(String declared, String endpoint) {
