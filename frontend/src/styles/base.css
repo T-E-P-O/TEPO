@@ -55,6 +55,13 @@ html {
   padding: 0;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  /* Overscroll: sopra la fascia nera, sotto la pagina. Senza questo il
+     browser mostra il bianco predefinito sopra la fascia in entrambi i temi. */
+  background: linear-gradient(
+    to bottom,
+    var(--surface-band) 50%,
+    var(--surface-page) 50%
+  );
 }
 
 body {
