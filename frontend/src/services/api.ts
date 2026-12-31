@@ -1,4 +1,5 @@
 import type {
+  AiChatAnswer,
   AiConfigPayload,
   AiExplanation,
   AiStatus,
@@ -268,6 +269,14 @@ export function fetchRuns(): Promise<OptimizationRun[]> {
   return request<OptimizationRun[]>(`${BASE}/runs`, {}, {
     errorPrefix: 'Errore caricamento risultati'
   });
+}
+
+export function chatWithAi(text: string, runId?: string): Promise<AiChatAnswer> {
+  return request<AiChatAnswer>(
+    `${BASE}/ai/chat`,
+    jsonBody(runId ? { text, runId } : { text }),
+    { timeoutMs: 45_000, errorPrefix: 'Errore assistente AI' }
+  );
 }
 
 export function proposeWithAi(text: string): Promise<ScenarioProposalDto> {

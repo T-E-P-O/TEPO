@@ -292,7 +292,7 @@ export default function AiSettingsPage() {
   return (
     <div className="page ai-settings">
       <PageHeader
-        eyebrow="Sezione 10 · Amministrazione"
+        eyebrow="Sezione 11 · Amministrazione"
         title="Impostazioni AI"
         subtitle="Più configurazioni salvate, anche con chiavi diverse dello stesso provider, una attiva alla volta. Le chiavi restano sul server, cifrate, e non vengono mai mostrate. Senza configurazione attiva l'assistente usa le regole locali."
         actions={

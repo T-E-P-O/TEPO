@@ -195,6 +195,19 @@ export type AiConfigPayload = {
   activate: boolean;
 };
 
+export type AiChatIntent = 'SALUTO' | 'GENERALE' | 'PARAMETRI' | 'SPIEGAZIONE' | 'RIFIUTO';
+
+// Risposta chat: proposal solo per richieste di parametri, explanation solo
+// per domande su un risultato. Saluti e domande generali: solo reply.
+export type AiChatAnswer = {
+  intent: AiChatIntent;
+  reply: string;
+  proposal: ScenarioProposalDto | null;
+  explanation: AiExplanation | null;
+  source: ScenarioProposalSource;
+  warnings: string[];
+};
+
 export type AiExplanation = {
   answer: string;
   source: ScenarioProposalSource;
