@@ -3,6 +3,8 @@ import { render, screen, waitFor, cleanup, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import MapPage from '../pages/MapPage';
+import { MemoryRouter } from 'react-router-dom';
+import { ToastProvider } from '../components/ui/Toast';
 import type { Building, InterventionOption } from '../types';
 
 // react-leaflet non va in jsdom: passthrough sui figli, così restano testabili mappa e liste.
@@ -142,7 +144,7 @@ describe('MapPage', () => {
   it('mostra titolo, ricerca, legenda ed elenco degli edifici', async () => {
     stubCatalog();
 
-    render(<MapPage />);
+    render(<MemoryRouter><ToastProvider><MapPage /></ToastProvider></MemoryRouter>);
 
     expect(
       screen.getByRole('heading', { level: 1, name: /Mappa degli edifici/i })
@@ -159,7 +161,7 @@ describe('MapPage', () => {
   it('filtra l\'elenco con la ricerca e segnala l\'assenza di risultati', async () => {
     stubCatalog();
 
-    render(<MapPage />);
+    render(<MemoryRouter><ToastProvider><MapPage /></ToastProvider></MemoryRouter>);
 
     const list = await screen.findByRole('list', { name: /Elenco degli edifici/i });
     const search = screen.getByLabelText(/Cerca edificio/i);
@@ -180,16 +182,16 @@ describe('MapPage', () => {
   it('mostra il dettaglio dell\'edificio selezionato con gli interventi', async () => {
     stubCatalog();
 
-    render(<MapPage />);
+    render(<MemoryRouter><ToastProvider><MapPage /></ToastProvider></MemoryRouter>);
 
     const list = await screen.findByRole('list', { name: /Elenco degli edifici/i });
     await waitFor(() => expect(screen.queryAllByRole('status')).toHaveLength(0));
 
     await userEvent.click(
-      within(list).getByRole('button', { name: /Palazzo Geremia/i })
+      within(list).getByRole('button', { name: /^Palazzo Geremia/i })
     );
 
-    const button = within(list).getByRole('button', { name: /Palazzo Geremia/i });
+    const button = within(list).getByRole('button', { name: /^Palazzo Geremia/i });
     expect(button).toHaveAttribute('aria-pressed', 'true');
 
     expect(
@@ -204,7 +206,7 @@ describe('MapPage', () => {
   it('mostra un errore esplicito se il caricamento della mappa fallisce', async () => {
     stubFetch(() => notOk('backend non raggiungibile'));
 
-    render(<MapPage />);
+    render(<MemoryRouter><ToastProvider><MapPage /></ToastProvider></MemoryRouter>);
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(/backend non raggiungibile/i);

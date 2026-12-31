@@ -170,7 +170,7 @@ export default function ImportPage() {
             aria-current={currentStep === Number(step.number) ? 'step' : undefined}
           >
             <span className="import-stepper__number" aria-hidden="true">
-              {currentStep > Number(step.number) ? '✓' : step.number}
+              {currentStep > Number(step.number) ? <Icon name="check" size={13} /> : step.number}
             </span>
             <span className="import-stepper__label">{step.label}</span>
             <span className="import-stepper__hint">{step.hint}</span>

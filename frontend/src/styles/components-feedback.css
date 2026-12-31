@@ -235,6 +235,12 @@
 .toast--warn { border-left-color: var(--warn); }
 .toast--crit { border-left-color: var(--crit); }
 
+.toast__icon {
+  flex-shrink: 0;
+  display: inline-flex;
+  margin-top: 1px;
+}
+
 .toast__body {
   flex: 1;
   min-width: 0;
@@ -253,9 +259,12 @@
 
 .toast__close {
   flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   padding: 0;
-  width: 22px;
-  height: 22px;
+  width: 28px;
+  height: 28px;
   color: var(--band-label);
   background: transparent;
   border: 0;
@@ -372,4 +381,136 @@
   border-top: 1px solid var(--rule);
   font-size: var(--fs-micro);
   color: var(--text-tertiary);
+}
+
+/* 12. Menu contestuale e conferma */
+
+.context-menu {
+  position: fixed;
+  z-index: 160;
+  min-width: 232px;
+  max-width: min(320px, calc(100vw - 16px));
+  padding: var(--space-1);
+  background: var(--surface-panel);
+  border: 1px solid var(--rule-strong);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+  animation: context-menu-in var(--dur-2) var(--ease);
+}
+
+@keyframes context-menu-in {
+  from { opacity: 0; transform: scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+
+.context-menu__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 10px;
+  text-align: left;
+  font-size: var(--fs-sm);
+  color: var(--text-primary);
+  background: transparent;
+  border: 0;
+}
+
+.context-menu__item:hover:not(:disabled),
+.context-menu__item:focus {
+  background: var(--surface-sunken);
+}
+
+.context-menu__item:disabled {
+  color: var(--text-tertiary);
+  cursor: not-allowed;
+}
+
+.context-menu__item.is-danger {
+  color: var(--crit);
+}
+
+.context-menu__separator {
+  height: 1px;
+  margin: var(--space-1) 0;
+  background: var(--rule);
+}
+
+.menu-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  color: var(--text-secondary);
+  background: transparent;
+  border: 1px solid transparent;
+}
+
+.menu-button:hover {
+  color: var(--text-primary);
+  background: var(--surface-sunken);
+  border-color: var(--rule);
+}
+
+@media (pointer: coarse) {
+  .menu-button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .context-menu__item {
+    min-height: 44px;
+  }
+}
+
+.toast__action {
+  margin-top: var(--space-2);
+  padding: 0;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--on-band);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid currentColor;
+}
+
+.confirm-overlay {
+  align-items: flex-start;
+}
+
+.confirm-dialog {
+  width: min(420px, 100%);
+  padding: var(--space-5);
+  background: var(--surface-panel);
+  border: 1px solid var(--rule-strong);
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.32);
+}
+
+.confirm-dialog__title {
+  font-family: var(--font-display);
+  font-size: var(--fs-lg);
+  font-weight: 600;
+}
+
+.confirm-dialog__body {
+  margin-top: var(--space-2);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-relaxed);
+  color: var(--text-secondary);
+}
+
+.confirm-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+}
+
+.table th.table__actions,
+.table td.table__actions {
+  position: sticky;
+  right: 0;
+  background: var(--surface-panel);
 }

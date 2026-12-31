@@ -153,6 +153,7 @@ export default function ResultPage() {
                 }
                 onClick={() => saveSlot('A')}
               >
+                <Icon name={session.scenarioA ? 'bookmark-check' : 'bookmark'} size={13} />
                 Salva in A
               </button>
             </span>
@@ -170,6 +171,7 @@ export default function ResultPage() {
                 }
                 onClick={() => saveSlot('B')}
               >
+                <Icon name={session.scenarioB ? 'bookmark-check' : 'bookmark'} size={13} />
                 Salva in B
               </button>
             </span>
@@ -184,6 +186,7 @@ export default function ResultPage() {
               }
               onClick={() => duplicate('A')}
             >
+              <Icon name="copy" size={13} />
               Duplica A come what-if
             </button>
             <button
@@ -197,6 +200,7 @@ export default function ResultPage() {
               }
               onClick={() => duplicate('B')}
             >
+              <Icon name="copy" size={13} />
               Duplica B come what-if
             </button>
             <button

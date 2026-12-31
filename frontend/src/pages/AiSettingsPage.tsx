@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Badge, Field, Notice, PageHeader, Panel, Spinner } from '../components/ui/primitives';
 import { useToast } from '../components/ui/Toast';
+import { Icon } from '../components/ui/Icon';
 import { AI_PROVIDERS, aiProvider } from '../lib/aiProviders';
 import { fetchAiStatus, saveAiConfig, testAiConfig } from '../services/api';
 import type { AiConfigPayload, AiStatus, AiTestResult } from '../types';
@@ -27,6 +28,8 @@ export default function AiSettingsPage() {
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<AiTestResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [showKey, setShowKey] = useState(false);
+  const [showToken, setShowToken] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -297,16 +300,28 @@ export default function AiSettingsPage() {
                 : 'Campo write-only: viaggia solo verso il server e viene salvata cifrata. Mai nel browser.'
             }
           >
+            <span className="ai-settings__secret">
             <input
               id="ai-api-key"
               className="input"
-              type="password"
+              type={showKey ? 'text' : 'password'}
               value={apiKey}
               disabled={busy || readOnly || removeKey}
               autoComplete="new-password"
               placeholder={preset.keyRequired ? 'Incolla la chiave API' : 'Opzionale per questo provider'}
               onChange={(event) => setApiKey(event.target.value)}
             />
+            <button
+              type="button"
+              className="ai-settings__reveal"
+              aria-label={showKey ? 'Nascondi chiave API' : 'Mostra chiave API'}
+              aria-pressed={showKey}
+              disabled={busy || readOnly || removeKey}
+              onClick={() => setShowKey((value) => !value)}
+            >
+              <Icon name={showKey ? 'eye-off' : 'eye'} size={15} />
+            </button>
+            </span>
           </Field>
           {preset.keyUrl && (
             <p className="hint">
@@ -353,16 +368,28 @@ export default function AiSettingsPage() {
             htmlFor="ai-admin-token"
             help="Richiesto per salvare e verificare. Resta solo in memoria di questa pagina: non viene salvato nel browser."
           >
+            <span className="ai-settings__secret">
             <input
               id="ai-admin-token"
               className="input"
-              type="password"
+              type={showToken ? 'text' : 'password'}
               value={adminToken}
               disabled={busy || readOnly}
               autoComplete="off"
               placeholder="Token amministratore"
               onChange={(event) => setAdminToken(event.target.value)}
             />
+            <button
+              type="button"
+              className="ai-settings__reveal"
+              aria-label={showToken ? 'Nascondi token amministratore' : 'Mostra token amministratore'}
+              aria-pressed={showToken}
+              disabled={busy || readOnly}
+              onClick={() => setShowToken((value) => !value)}
+            >
+              <Icon name={showToken ? 'eye-off' : 'eye'} size={15} />
+            </button>
+            </span>
           </Field>
 
           <div className="ai-settings__actions">
