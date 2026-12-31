@@ -17,18 +17,6 @@ type Command = {
   run: () => void;
 };
 
-const routeIcons: Record<string, IconName> = {
-  '/': 'dashboard',
-  '/scenario': 'scenario',
-  '/result': 'result',
-  '/compare': 'compare',
-  '/sensitivity': 'sensitivity',
-  '/buildings': 'building',
-  '/interventions': 'layers',
-  '/map': 'map',
-  '/import': 'import'
-};
-
 type CommandPaletteProps = {
   open: boolean;
   onClose: () => void;
@@ -48,7 +36,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
       label: item.title,
       hint: `Sezione ${item.number}`,
       group: 'Navigazione',
-      icon: routeIcons[item.to] ?? 'arrow-right',
+      icon: item.icon,
       keywords: `${item.label} ${item.title} ${item.description} ${item.number}`,
       run: () => navigate(item.to)
     }));
@@ -83,11 +71,11 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
       },
       {
         id: 'action-theme',
-        label: theme === 'light' ? 'Passa al registro Sala operativa' : 'Passa al registro Relazione',
+        label: theme === 'light' ? 'Passa al tema Scuro' : 'Passa al tema Chiaro',
         hint: 'Cambia materiale, non layout',
         group: 'Azioni',
         icon: theme === 'light' ? 'moon' : 'sun',
-        keywords: 'tema registro chiaro scuro dark light',
+        keywords: 'tema chiaro scuro dark light',
         run: () => toggle()
       },
       {

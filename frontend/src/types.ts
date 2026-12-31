@@ -99,6 +99,8 @@ export type OptimizePayload = {
   prerequisites: string[][];
   maxNumber: number | null;
   maxNumberOptionIds: string[];
+  includeOptionIds: string[];
+  excludeOptionIds: string[];
 };
 
 export type OptimizationRun = {
@@ -120,6 +122,8 @@ export type OptimizationRun = {
   selectedOptionsJson: string;
   excludedOptionsJson: string;
   explanationsJson: string;
+  candidatesJson: string;
+  catalogRevision: number;
   createdAt: string;
 };
 
@@ -136,8 +140,9 @@ export type StoredScenario = {
 // Assistente AI
 
 export type ScenarioProposalDto = {
-  budgetCents: number;
-  objective: Objective;
+  // null = mancante da chiedere: nessun default presentato come proposta.
+  budgetCents: number | null;
+  objective: Objective | null;
   candidateOptionIds: string[];
   explanation: string;
   source: ScenarioProposalSource;
@@ -150,6 +155,55 @@ export type AiStatus = {
   llmConfigured: boolean;
   activeProvider: string;
   notes: string[];
+  provider: string | null;
+  model: string | null;
+  endpoint: string | null;
+  keyConfigured: boolean;
+  keyLast4: string | null;
+  configSource: 'env' | 'db' | 'none';
+  aggregateOnly: boolean;
+  masterKeyConfigured: boolean;
+  adminWriteEnabled: boolean;
+  savedConfigs: AiSavedConfig[];
+};
+
+// Configurazione provider salvata: mai la chiave, solo stato e ultime 4 cifre.
+export type AiSavedConfig = {
+  provider: string;
+  endpoint: string;
+  model: string;
+  keyConfigured: boolean;
+  keyLast4: string | null;
+  aggregateOnly: boolean;
+  active: boolean;
+};
+
+export type AiConfigPayload = {
+  provider: string;
+  endpoint: string;
+  model: string;
+  // Assente = invariata, stringa vuota = rimozione. Mai persistita nel browser.
+  apiKey?: string;
+  aggregateOnly: boolean;
+  activate: boolean;
+};
+
+export type AiExplanation = {
+  answer: string;
+  source: ScenarioProposalSource;
+  runId: string;
+  snapshotId: string | null;
+  citedOptionIds: string[];
+  warnings: string[];
+  dataNotice: string;
+};
+
+export type AiTestResult = {
+  ok: boolean;
+  kind: string;
+  message: string;
+  provider: string | null;
+  model: string | null;
 };
 
 // Sensibilità
@@ -201,4 +255,22 @@ export type ImportResult = {
   inserted: number;
   skipped: number;
   skippedDetails?: ImportSkippedDetail[];
+  datasetId?: string | null;
+  datasetName?: string;
+  activeDatasetId?: string;
+};
+
+export type ImportDataset = {
+  id: string;
+  name: string;
+  provenance: 'REAL' | 'SYNTHETIC' | 'MIXED';
+  synthetic: boolean;
+  active: boolean;
+  createdAt: string | null;
+  buildingCount: number;
+};
+
+export type ImportDatasetState = {
+  activeDatasetId: string;
+  datasets: ImportDataset[];
 };

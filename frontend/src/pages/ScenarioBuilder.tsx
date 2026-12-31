@@ -1,7 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { fetchInterventions, optimizeScenario, type OptimizePayload } from '../services/api';
-import { loadScenario, saveAsScenario, saveLastResult } from '../services/scenarioStore';
+import {
+  loadScenario,
+  loadScenarioDraft,
+  saveAsScenario,
+  saveLastResult,
+  saveScenarioDraft
+} from '../services/scenarioStore';
+import { ContextMenu } from '../components/ui/ContextMenu';
+import type { ContextMenuState } from '../components/ui/ContextMenu';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { useToast } from '../components/ui/Toast';
 import type { InterventionOption, Objective, ScenarioProposalDto } from '../types';
@@ -25,13 +33,9 @@ import {
 import { Icon } from '../components/ui/Icon';
 import AiAssistantPanel from '../components/AiAssistantPanel';
 import CandidateSelection from '../components/scenario/CandidateSelection';
-import ConstraintsPanel from '../components/scenario/ConstraintsPanel';
 import '../styles/pages/scenario.css';
 
-// Vincoli demo (F-01): fissi nel dataset, inviati a ogni ottimizzazione, in sola lettura.
 const SCENARIO_ID = 'SCN-DEMO';
-const DEMO_INCOMPATIBILITIES: string[][] = [['OPT-001', 'OPT-021']];
-const DEMO_PREREQUISITES: string[][] = [['OPT-014', 'OPT-013']];
 const DEFAULT_BUDGET_EUR = 500_000;
 
 // Candidati del percorso demo documentato in docs/demo.md.
@@ -72,7 +76,11 @@ export default function ScenarioBuilder() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [aiExcludedIds, setAiExcludedIds] = useState<string[]>([]);
+  const [included, setIncluded] = useState<Set<string>>(() => new Set());
+  const [excluded, setExcluded] = useState<Set<string>>(() => new Set());
   const [aiApplied, setAiApplied] = useState(false);
+  const [menu, setMenu] = useState<ContextMenuState | null>(null);
+  const draftDirtyRef = useRef(false);
 
   const initializedRef = useRef(false);
   const restoredRef = useRef(false);
@@ -85,20 +93,42 @@ export default function ScenarioBuilder() {
     const stored = loadScenario(from);
     if (!stored) return;
     restoredRef.current = true;
+    draftDirtyRef.current = true;
     setBudgetEur(stored.payload.budgetCents / 100);
     setObjective(stored.payload.objective);
     setSelected(new Set(stored.payload.candidateOptionIds));
+    setIncluded(new Set(stored.payload.includeOptionIds ?? []));
+    setExcluded(new Set(stored.payload.excludeOptionIds ?? []));
     setMaxNumber(stored.payload.maxNumber ?? '');
     setSlot(from === 'A' ? 'B' : 'A');
   }, []);
 
-  // Selezione vuota all'avvio; al caricamento partono tutti i candidati, salvo ripresa A/B.
+  // Bozza condivisa se esiste (menu contestuale/catalogo), altrimenti tutti i candidati.
   useEffect(() => {
     if (data === null || initializedRef.current) return;
     initializedRef.current = true;
     if (restoredRef.current) return;
-    setSelected(new Set(data.map((option) => option.id)));
+    const draft = loadScenarioDraft();
+    if (!draft) {
+      setSelected(new Set(data.map((option) => option.id)));
+      return;
+    }
+    const available = new Set(data.map((option) => option.id));
+    const candidates = draft.candidateOptionIds.filter((id) => available.has(id));
+    setSelected(new Set(candidates));
+    setIncluded(new Set(draft.includeOptionIds.filter((id) => candidates.includes(id))));
+    setExcluded(new Set(draft.excludeOptionIds.filter((id) => candidates.includes(id))));
   }, [data]);
+
+  // Le modifiche esplicite aggiornano la bozza condivisa con catalogo e mappa.
+  useEffect(() => {
+    if (!initializedRef.current || !draftDirtyRef.current) return;
+    saveScenarioDraft({
+      candidateOptionIds: Array.from(selected),
+      includeOptionIds: Array.from(included).filter((id) => selected.has(id)),
+      excludeOptionIds: Array.from(excluded).filter((id) => selected.has(id))
+    });
+  }, [selected, included, excluded]);
 
   const budgetCents = Math.max(0, Math.round(budgetEur * 100));
   const invalidBudget = budgetCents <= 0;
@@ -133,15 +163,29 @@ export default function ScenarioBuilder() {
   const canOptimize = !submitting && !invalidBudget && !noCandidates;
 
   const toggle = (id: string) => {
+    draftDirtyRef.current = true;
     setSelected((current) => {
       const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
+      if (next.has(id)) {
+        next.delete(id);
+        // Senza candidatura il vincolo include/exclude non ha senso: si rimuove.
+        setIncluded((s) => { const n = new Set(s); n.delete(id); return n; });
+        setExcluded((s) => { const n = new Set(s); n.delete(id); return n; });
+      } else next.add(id);
       return next;
     });
   };
 
+  // RF-07: vincolo per intervento; include ed exclude si escludono a vicenda.
+  const setConstraint = (id: string, value: '' | 'include' | 'exclude') => {
+    draftDirtyRef.current = true;
+    setIncluded((s) => { const n = new Set(s); if (value === 'include') n.add(id); else n.delete(id); return n; });
+    setExcluded((s) => { const n = new Set(s); if (value === 'exclude') n.add(id); else n.delete(id); return n; });
+    if (value !== '') setSelected((s) => new Set(s).add(id));
+  };
+
   const toggleAllVisible = () => {
+    draftDirtyRef.current = true;
     setSelected((current) => {
       const next = new Set(current);
       if (allVisibleSelected) visibleIds.forEach((id) => next.delete(id));
@@ -151,9 +195,12 @@ export default function ScenarioBuilder() {
   };
 
   const applyDemoPreset = () => {
+    draftDirtyRef.current = true;
     const available = new Set(options.map((option) => option.id));
     const ids = DEMO_CANDIDATE_IDS.filter((id) => available.has(id));
     setSelected(new Set(ids.length > 0 ? ids : options.map((option) => option.id)));
+    setIncluded(new Set());
+    setExcluded(new Set());
     setBudgetEur(DEFAULT_BUDGET_EUR);
     setObjective('ENERGY_SAVING');
     setError(null);
@@ -165,12 +212,64 @@ export default function ScenarioBuilder() {
   };
 
   const applyProposal = (proposal: ScenarioProposalDto) => {
+    // Il pannello assistente consegna solo proposte complete (mancanti chiesti lì).
+    if (proposal.budgetCents === null || proposal.objective === null) return;
+    draftDirtyRef.current = true;
     setBudgetEur(Math.max(0, Math.round(proposal.budgetCents / 100)));
     setObjective(proposal.objective);
     setSelected(new Set(proposal.candidateOptionIds));
+    setIncluded(new Set());
+    setExcluded(new Set());
     setAiApplied(true);
     setError(null);
   };
+
+  const openRowMenu = (
+    option: InterventionOption,
+    x: number,
+    y: number,
+    returnTo: HTMLElement | null
+  ) =>
+    setMenu({
+      x,
+      y,
+      returnTo,
+      label: `Azioni per ${option.name}`,
+      items: [
+        {
+          id: 'dettaglio-edificio',
+          label: 'Dettaglio edificio',
+          icon: 'building',
+          onSelect: () =>
+            navigate(`/buildings?building=${encodeURIComponent(option.buildingId)}`)
+        },
+        {
+          id: 'aggiungi-candidati',
+          label: selected.has(option.id) ? 'Rimuovi dai candidati' : 'Aggiungi ai candidati',
+          icon: 'plus',
+          onSelect: () => toggle(option.id)
+        },
+        {
+          id: 'forza',
+          label: included.has(option.id) ? 'Rimuovi inclusione forzata' : 'Forza inclusione',
+          icon: 'check',
+          onSelect: () => setConstraint(option.id, included.has(option.id) ? '' : 'include')
+        },
+        {
+          id: 'escludi',
+          label: excluded.has(option.id) ? 'Rimuovi esclusione' : 'Escludi dallo scenario',
+          icon: 'close',
+          onSelect: () => setConstraint(option.id, excluded.has(option.id) ? '' : 'exclude')
+        },
+        {
+          id: 'mappa',
+          label: 'Mostra sulla mappa',
+          icon: 'map',
+          separatorBefore: true,
+          onSelect: () => navigate(`/map?building=${encodeURIComponent(option.buildingId)}`)
+        }
+      ]
+    });
 
   const run = async () => {
     if (submitting) return;
@@ -192,10 +291,12 @@ export default function ScenarioBuilder() {
         budgetCents,
         objective,
         candidateOptionIds: Array.from(selected),
-        incompatibilities: DEMO_INCOMPATIBILITIES,
-        prerequisites: DEMO_PREREQUISITES,
+        incompatibilities: [],
+        prerequisites: [],
         maxNumber: maxNumber === '' ? null : Number(maxNumber),
-        maxNumberOptionIds: maxNumber === '' ? [] : Array.from(selected)
+        maxNumberOptionIds: maxNumber === '' ? [] : Array.from(selected),
+        includeOptionIds: Array.from(included).filter((id) => selected.has(id)),
+        excludeOptionIds: Array.from(excluded).filter((id) => selected.has(id))
       };
 
       const result = await optimizeScenario(SCENARIO_ID, payload);
@@ -238,12 +339,12 @@ export default function ScenarioBuilder() {
       />
 
       <div className="grid grid--wide-right scenario-workbench">
-        {/* Colonna sinistra: parametri, vincoli, nota AI */}
+        {/* Colonna sinistra: parametri, nota AI */}
         <div className="stack scenario-left">
           <Panel
             title="Parametri dello scenario"
             index="01"
-            subtitle="Definiscono il problema inviato al solver. I vincoli demo restano fissi."
+            subtitle="Definiscono il problema inviato al solver. Nessun vincolo inventato: contano solo budget, obiettivo e le tue forzature."
           >
             <div className="form-grid">
               <Field
@@ -270,6 +371,7 @@ export default function ScenarioBuilder() {
                 label="Budget (EUR)"
                 htmlFor="scenario-budget"
                 help="Budget complessivo disponibile per il portafoglio."
+                error={invalidBudget ? 'Il budget deve essere maggiore di zero.' : undefined}
               >
                 <input
                   id="scenario-budget"
@@ -329,11 +431,6 @@ export default function ScenarioBuilder() {
             </div>
           </Panel>
 
-          <ConstraintsPanel
-            incompatibilities={DEMO_INCOMPATIBILITIES}
-            prerequisites={DEMO_PREREQUISITES}
-            optionsById={optionsById}
-          />
 
           <AiAssistantPanel
             allOptionIds={options.map((option) => option.id)}
@@ -348,6 +445,9 @@ export default function ScenarioBuilder() {
             filtered={filtered}
             optionsCount={options.length}
             selected={selected}
+            included={included}
+            excluded={excluded}
+            onConstraintChange={setConstraint}
             query={query}
             objective={objective}
             aiExcludedIds={aiExcludedIds}
@@ -359,6 +459,7 @@ export default function ScenarioBuilder() {
             onApplyDemoPreset={applyDemoPreset}
             onQueryChange={setQuery}
             onReload={reload}
+            onRowMenu={openRowMenu}
           />
 
           {error && (
@@ -434,12 +535,24 @@ export default function ScenarioBuilder() {
                 <Icon name="play" size={14} />
                 Ottimizza portafoglio
               </button>
-              {submitting && <Spinner label="Ottimizzazione in corso…" />}
+              {submitting && (
+                <span className="solver-wait" role="status">
+                  <Spinner label="Ottimizzazione in corso…" />
+                  <span className="solver-progress" aria-hidden="true">
+                    <span className="solver-progress__bar" />
+                  </span>
+                  <span className="hint">
+                    Il calcolo è sul server: l'ultimo risultato resta visibile in Dashboard e
+                    Risultato finché il nuovo piano non è pronto.
+                  </span>
+                </span>
+              )}
               <span className="hint">Il solver matematico resta l'autorità sul risultato.</span>
             </div>
           </section>
         </div>
       </div>
+      <ContextMenu state={menu} onClose={() => setMenu(null)} />
     </div>
   );
 }

@@ -9,8 +9,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 
 import java.net.URI;
+import java.util.NoSuchElementException;
 import java.time.Instant;
 
 @RestControllerAdvice
@@ -24,6 +26,20 @@ public class GlobalExceptionHandler {
         return problem(HttpStatus.BAD_REQUEST, "Richiesta non valida", ex.getMessage(), request);
     }
 
+    @ExceptionHandler(NoSuchElementException.class)
+    public ResponseEntity<ProblemDetail> handleNotFound(NoSuchElementException ex, HttpServletRequest request) {
+        return problem(HttpStatus.NOT_FOUND, "Non trovato", ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ProblemDetail> handleValidation(MethodArgumentNotValidException ex,
+                                                          HttpServletRequest request) {
+        String detail = ex.getBindingResult().getFieldErrors().stream()
+                .map(e -> e.getDefaultMessage() == null ? "Valore non valido" : e.getDefaultMessage())
+                .findFirst().orElse("Richiesta non valida");
+        return problem(HttpStatus.BAD_REQUEST, "Richiesta non valida", detail, request);
+    }
+
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ProblemDetail> handleUnreadable(HttpMessageNotReadableException ex, HttpServletRequest request) {
         log.warn("Corpo della richiesta non leggibile: {}", ex.getMessage());
@@ -33,6 +49,10 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(IllegalStateException.class)
     public ResponseEntity<ProblemDetail> handleState(IllegalStateException ex, HttpServletRequest request) {
+        if (ex.getMessage() != null && ex.getMessage().startsWith("TEPO_AI_MASTER_KEY")) {
+            return problem(HttpStatus.SERVICE_UNAVAILABLE, "Configurazione server incompleta",
+                    ex.getMessage(), request);
+        }
         log.error("Errore di stato: {}", ex.getMessage(), ex);
         return problem(HttpStatus.INTERNAL_SERVER_ERROR, "Errore interno", ex.getMessage(), request);
     }

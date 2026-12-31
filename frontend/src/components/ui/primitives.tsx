@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { IconName } from './Icon';
 import { Icon } from './Icon';
@@ -99,12 +100,76 @@ type StatProps = {
   tone?: 'neutral' | 'accent' | 'ok' | 'warn' | 'crit';
 };
 
+// Valore numerico che scorre verso il nuovo totale; finale subito per
+// screen reader, diretto con prefers-reduced-motion.
+export function AnimatedNumber({
+  value,
+  format = (next: number) => String(Math.round(next))
+}: {
+  value: number;
+  format?: (value: number) => string;
+}) {
+  const [display, setDisplay] = useState(value);
+  const [animating, setAnimating] = useState(false);
+  const previous = useRef(value);
+  useEffect(() => {
+    const from = previous.current;
+    previous.current = value;
+    if (from === value) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      setDisplay(value);
+      return;
+    }
+    setAnimating(true);
+    let frame = 0;
+    const start = performance.now();
+    const tick = (now: number) => {
+      const ratio = Math.min(1, (now - start) / 240);
+      setDisplay(from + (value - from) * (1 - (1 - ratio) ** 3));
+      if (ratio < 1) frame = requestAnimationFrame(tick);
+      else setAnimating(false);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [value]);
+  if (!animating) return <span className="num">{format(value)}</span>;
+  return (
+    <span className="num">
+      <span aria-hidden="true">{format(display)}</span>
+      <span className="sr-only">{format(value)}</span>
+    </span>
+  );
+}
+
+// Espansione dello stesso elemento: altezza animata senza misure JS.
+export function Expandable({
+  open,
+  id,
+  children
+}: {
+  open: boolean;
+  id?: string;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [hasOpened, setHasOpened] = useState(open);
+  useEffect(() => {
+    if (open) setHasOpened(true);
+    if (ref.current) ref.current.inert = !open;
+  }, [open]);
+  return (
+    <div ref={ref} id={id} className={`expandable${open ? ' is-open' : ''}`} aria-hidden={!open}>
+      <div className="expandable__inner">{hasOpened ? children : null}</div>
+    </div>
+  );
+}
+
 export function Stat({ label, value, unit, hint, tone = 'neutral' }: StatProps) {
   return (
     <div className={`stat${tone !== 'neutral' ? ` stat--${tone}` : ''}`}>
       <span className="stat__label">{label}</span>
       <span className="stat__value">
-        {value}
+        {typeof value === 'number' ? <AnimatedNumber value={value} /> : value}
         {unit && <span className="stat__unit">{unit}</span>}
       </span>
       {hint && <span className="stat__hint">{hint}</span>}
@@ -305,9 +370,17 @@ export function Field({
         {label}
       </label>
       {children}
-      {help && <span className="field__help">{help}</span>}
+      {help && (
+        <span className="field__help" id={htmlFor ? `${htmlFor}-help` : undefined}>
+          {help}
+        </span>
+      )}
       {error && (
-        <span className="field__error" role="alert">
+        <span
+          className="field__error"
+          role="alert"
+          id={htmlFor ? `${htmlFor}-error` : undefined}
+        >
           {error}
         </span>
       )}

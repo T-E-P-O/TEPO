@@ -1,6 +1,10 @@
 import type {
+  AiConfigPayload,
+  AiExplanation,
   AiStatus,
+  AiTestResult,
   Building,
+  ImportDatasetState,
   ImportPreview,
   ImportResult,
   InterventionOption,
@@ -97,27 +101,91 @@ function jsonBody(body: unknown): RequestInit {
 
 // Catalogo
 
+// Prefetch sobrio del catalogo: la risposta prefetched si consuma una
+// volta, le richieste simultanee si deduplicano, nessuna cache lunga.
+const prefetched = new Map<string, { at: number; promise: Promise<unknown> }>();
+const inFlight = new Map<string, Promise<unknown>>();
+const PREFETCH_TTL_MS = 30_000;
+
+function cached<T>(key: string, load: () => Promise<T>): Promise<T> {
+  const hit = prefetched.get(key);
+  if (hit && Date.now() - hit.at < PREFETCH_TTL_MS) {
+    prefetched.delete(key);
+    return hit.promise as Promise<T>;
+  }
+  const flying = inFlight.get(key);
+  if (flying) return flying as Promise<T>;
+  const promise = load().finally(() => inFlight.delete(key));
+  inFlight.set(key, promise);
+  return promise;
+}
+
+function prefetch<T>(key: string, load: () => Promise<T>): void {
+  if (prefetched.has(key) || inFlight.has(key)) return;
+  const promise = load().catch((error) => {
+    prefetched.delete(key);
+    throw error;
+  });
+  prefetched.set(key, { at: Date.now(), promise });
+}
+
 export function fetchBuildings(): Promise<Building[]> {
-  return request<Building[]>(`${BASE}/buildings`, {}, { errorPrefix: 'Errore caricamento edifici' });
+  return cached('buildings', () =>
+    request<Building[]>(`${BASE}/buildings`, {}, { errorPrefix: 'Errore caricamento edifici' })
+  );
 }
 
 export function fetchInterventions(buildingId?: string): Promise<InterventionOption[]> {
   const query = buildingId ? `?buildingId=${encodeURIComponent(buildingId)}` : '';
-  return request<InterventionOption[]>(`${BASE}/interventions${query}`, {}, {
-    errorPrefix: 'Errore caricamento interventi'
-  });
+  return cached(`interventions${query}`, () =>
+    request<InterventionOption[]>(`${BASE}/interventions${query}`, {}, {
+      errorPrefix: 'Errore caricamento interventi'
+    })
+  );
 }
 
 export function fetchInterventionTypes(): Promise<InterventionType[]> {
-  return request<InterventionType[]>(`${BASE}/intervention-types`, {}, {
-    errorPrefix: 'Errore caricamento tipologie'
-  });
+  return cached('types', () =>
+    request<InterventionType[]>(`${BASE}/intervention-types`, {}, {
+      errorPrefix: 'Errore caricamento tipologie'
+    })
+  );
 }
 
 export function fetchMapBuildings(): Promise<Building[]> {
-  return request<Building[]>(`${BASE}/map/buildings`, {}, {
-    errorPrefix: 'Errore caricamento mappa'
-  });
+  return cached('map', () =>
+    request<Building[]>(`${BASE}/map/buildings`, {}, {
+      errorPrefix: 'Errore caricamento mappa'
+    })
+  );
+}
+
+// Prefetch dei dati di catalogo della sezione verso cui si sta andando.
+export function prefetchRoute(pathname: string): void {
+  if (pathname === '/buildings' || pathname === '/') {
+    prefetch('buildings', () =>
+      request<Building[]>(`${BASE}/buildings`, {}, { errorPrefix: 'Errore caricamento edifici' })
+    );
+  }
+  if (pathname === '/interventions' || pathname === '/scenario' || pathname === '/') {
+    prefetch('interventions', () =>
+      request<InterventionOption[]>(`${BASE}/interventions`, {}, {
+        errorPrefix: 'Errore caricamento interventi'
+      })
+    );
+    prefetch('types', () =>
+      request<InterventionType[]>(`${BASE}/intervention-types`, {}, {
+        errorPrefix: 'Errore caricamento tipologie'
+      })
+    );
+  }
+  if (pathname === '/map') {
+    prefetch('map', () =>
+      request<Building[]>(`${BASE}/map/buildings`, {}, {
+        errorPrefix: 'Errore caricamento mappa'
+      })
+    );
+  }
 }
 
 // Ottimizzazione
@@ -151,6 +219,57 @@ export function fetchAiStatus(): Promise<AiStatus> {
   });
 }
 
+function adminJsonBody(method: string, body: unknown, adminToken: string): RequestInit {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (adminToken.trim()) headers['X-Admin-Token'] = adminToken.trim();
+  return { method, headers, body: JSON.stringify(body) };
+}
+
+export function saveAiConfig(payload: AiConfigPayload, adminToken: string): Promise<AiStatus> {
+  return request<AiStatus>(`${BASE}/admin/ai-config`, adminJsonBody('PUT', payload, adminToken), {
+    errorPrefix: 'Salvataggio impostazioni AI fallito'
+  });
+}
+
+export function testAiConfig(payload: AiConfigPayload, adminToken: string): Promise<AiTestResult> {
+  return request<AiTestResult>(
+    `${BASE}/admin/ai-config/test`,
+    adminJsonBody('POST', payload, adminToken),
+    { timeoutMs: 20_000, errorPrefix: 'Verifica connessione fallita' }
+  );
+}
+
+export function activateAiConfig(provider: string, adminToken: string): Promise<AiStatus> {
+  return request<AiStatus>(
+    `${BASE}/admin/ai-config/${encodeURIComponent(provider)}/activate`,
+    adminJsonBody('POST', {}, adminToken),
+    { errorPrefix: 'Attivazione provider AI fallita' }
+  );
+}
+
+export function removeAiConfig(provider: string, adminToken: string): Promise<AiStatus> {
+  return request<AiStatus>(`${BASE}/admin/ai-config/${encodeURIComponent(provider)}`, {
+    method: 'DELETE',
+    headers: adminToken.trim() ? { 'X-Admin-Token': adminToken.trim() } : {}
+  }, {
+    errorPrefix: 'Rimozione configurazione AI fallita'
+  });
+}
+
+export function explainWithAi(runId: string, question: string): Promise<AiExplanation> {
+  return request<AiExplanation>(
+    `${BASE}/ai/explain`,
+    jsonBody({ runId, question }),
+    { timeoutMs: 45_000, errorPrefix: 'Errore spiegazione risultato' }
+  );
+}
+
+export function fetchRuns(): Promise<OptimizationRun[]> {
+  return request<OptimizationRun[]>(`${BASE}/runs`, {}, {
+    errorPrefix: 'Errore caricamento risultati'
+  });
+}
+
 export function proposeWithAi(text: string): Promise<ScenarioProposalDto> {
   return request<ScenarioProposalDto>(
     `${BASE}/ai/propose`,
@@ -168,6 +287,10 @@ export type SensitivityRequest = {
   points?: number;
   minFactor?: number;
   maxFactor?: number;
+  incompatibilities?: string[][];
+  prerequisites?: string[][];
+  maxNumber?: number | null;
+  maxNumberOptionIds?: string[];
 };
 
 export function runSensitivityBudget(
@@ -183,11 +306,25 @@ export function runSensitivityBudget(
 
 // Import CSV
 
-function importBody(content: string, adminToken: string): RequestInit {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+function adminHeaders(adminToken: string): Record<string, string> {
+  const headers: Record<string, string> = {};
   if (adminToken.trim()) headers['X-Admin-Token'] = adminToken.trim();
-  return { method: 'POST', headers, body: JSON.stringify({ content }) };
+  return headers;
 }
+
+function importBody(content: string, adminToken: string): RequestInit {
+  return {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...adminHeaders(adminToken) },
+    body: JSON.stringify({ content })
+  };
+}
+
+export type ImportCommitOptions = {
+  name?: string;
+  provenance?: 'REAL' | 'SYNTHETIC';
+  publicationAuthorized?: boolean;
+};
 
 export function validateImport(content: string, adminToken = ''): Promise<ImportPreview> {
   return request<ImportPreview>(
@@ -197,11 +334,51 @@ export function validateImport(content: string, adminToken = ''): Promise<Import
   );
 }
 
-export function commitImport(content: string, adminToken = ''): Promise<ImportResult> {
+export function commitImport(
+  content: string,
+  adminToken = '',
+  options: ImportCommitOptions = {}
+): Promise<ImportResult> {
   return request<ImportResult>(
     `${BASE}/imports/buildings/commit`,
-    importBody(content, adminToken),
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...adminHeaders(adminToken) },
+      body: JSON.stringify({ content, ...options })
+    },
     { timeoutMs: 60_000, errorPrefix: 'Import fallito' }
+  );
+}
+
+// Import salvati e dataset attivo: anche la lista richiede il token,
+// nomi e date di import con dati reali non sono pubblici.
+export function fetchImportDatasets(adminToken = ''): Promise<ImportDatasetState> {
+  return request<ImportDatasetState>(
+    `${BASE}/imports/datasets`,
+    { headers: adminHeaders(adminToken) },
+    { errorPrefix: 'Errore caricamento import salvati' }
+  );
+}
+
+export function activateImportDataset(
+  id: string,
+  adminToken = ''
+): Promise<ImportDatasetState> {
+  return request<ImportDatasetState>(
+    `${BASE}/imports/datasets/${encodeURIComponent(id)}/activate`,
+    { method: 'POST', headers: adminHeaders(adminToken) },
+    { timeoutMs: 60_000, errorPrefix: 'Attivazione dataset fallita' }
+  );
+}
+
+export function deleteImportDataset(
+  id: string,
+  adminToken = ''
+): Promise<ImportDatasetState> {
+  return request<ImportDatasetState>(
+    `${BASE}/imports/datasets/${encodeURIComponent(id)}`,
+    { method: 'DELETE', headers: adminHeaders(adminToken) },
+    { timeoutMs: 60_000, errorPrefix: 'Rimozione import fallita' }
   );
 }
 

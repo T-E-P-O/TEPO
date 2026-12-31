@@ -1,4 +1,5 @@
 import type { InterventionOption, Objective } from '../../types';
+import { MenuButton, openOnContextMenu } from '../ui/ContextMenu';
 import { candidateCountLabel, objectiveUnit, selectedCountLabel } from '../../lib/labels';
 import { formatEur, formatKg, formatKwh } from '../../lib/format';
 import {
@@ -27,6 +28,9 @@ type CandidateSelectionProps = {
   filtered: InterventionOption[];
   optionsCount: number;
   selected: Set<string>;
+  included: Set<string>;
+  excluded: Set<string>;
+  onConstraintChange: (id: string, value: '' | 'include' | 'exclude') => void;
   query: string;
   objective: Objective;
   aiExcludedIds: string[];
@@ -38,12 +42,21 @@ type CandidateSelectionProps = {
   onApplyDemoPreset: () => void;
   onQueryChange: (value: string) => void;
   onReload: () => void;
+  onRowMenu: (
+    option: InterventionOption,
+    x: number,
+    y: number,
+    returnTo: HTMLElement | null
+  ) => void;
 };
 
 export default function CandidateSelection({
   filtered,
   optionsCount,
   selected,
+  included,
+  excluded,
+  onConstraintChange,
   query,
   objective,
   aiExcludedIds,
@@ -54,7 +67,8 @@ export default function CandidateSelection({
   onToggleAllVisible,
   onApplyDemoPreset,
   onQueryChange,
-  onReload
+  onReload,
+  onRowMenu
 }: CandidateSelectionProps) {
   return (
     <Panel
@@ -172,12 +186,16 @@ export default function CandidateSelection({
                       </th>
                       <th scope="col">Intervento</th>
                       <th scope="col">ID</th>
+                      <th scope="col">Vincolo</th>
                       <th scope="col" className="num">
                         Costo
                       </th>
                       <th scope="col" className="num">
                         Beneficio
                         <span className="scenario-th-unit">{objectiveUnit(objective)}</span>
+                      </th>
+                      <th scope="col" className="table__actions">
+                        <span className="sr-only">Azioni</span>
                       </th>
                     </tr>
                   </thead>
@@ -189,7 +207,13 @@ export default function CandidateSelection({
                         .filter(Boolean)
                         .join(' ');
                       return (
-                        <tr key={option.id} className={rowClass || undefined}>
+                        <tr
+                          key={option.id}
+                          className={rowClass || undefined}
+                          onContextMenu={openOnContextMenu((x, y, returnTo) =>
+                            onRowMenu(option, x, y, returnTo)
+                          )}
+                        >
                           <td className="table__check">
                             <input
                               type="checkbox"
@@ -208,10 +232,32 @@ export default function CandidateSelection({
                             {isAiExcluded && (
                               <Badge tone="warn">Proposta AI: escludere</Badge>
                             )}
+                            {included.has(option.id) && <Badge tone="accent">Forzato</Badge>}
+                            {excluded.has(option.id) && <Badge tone="warn">Escluso</Badge>}
                           </td>
                           <td className="mono">{option.id}</td>
+                          <td>
+                            <select
+                              className="select scenario-constraint-select"
+                              aria-label={`Vincolo per ${option.name}`}
+                              value={included.has(option.id) ? 'include' : excluded.has(option.id) ? 'exclude' : ''}
+                              onChange={(event) =>
+                                onConstraintChange(option.id, event.target.value as '' | 'include' | 'exclude')
+                              }
+                            >
+                              <option value="">Nessuno</option>
+                              <option value="include">Includi sempre</option>
+                              <option value="exclude">Escludi sempre</option>
+                            </select>
+                          </td>
                           <td className="num">{formatEur(option.investmentCostCents)}</td>
                           <td className="num">{benefitValue(option, objective)}</td>
+                          <td className="table__actions">
+                            <MenuButton
+                              label={`Azioni per ${option.name}`}
+                              onOpen={(x, y, returnTo) => onRowMenu(option, x, y, returnTo)}
+                            />
+                          </td>
                         </tr>
                       );
                     })}

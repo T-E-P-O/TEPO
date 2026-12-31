@@ -1,20 +1,20 @@
 import { useTheme, registerLabel } from '../../hooks/useTheme';
-import { Icon } from '../ui/Icon';
+import { IconSwap } from '../ui/Icon';
 
 export function ThemeToggle() {
   const { theme, toggle } = useTheme();
-  const next = theme === 'light' ? 'Sala operativa' : 'Relazione';
-  const label = `Passa al registro ${next}`;
+  const next = theme === 'light' ? 'Scuro' : 'Chiaro';
+  const label = `Passa al tema ${next}`;
 
   return (
     <button
       type="button"
       className="band__btn"
-      onClick={toggle}
+      onClick={(event) => toggle(event.clientX, event.clientY)}
       aria-label={label}
       title={label}
     >
-      <Icon name={theme === 'light' ? 'moon' : 'sun'} size={15} />
+      <IconSwap name={theme === 'light' ? 'moon' : 'sun'} size={15} />
       <span className="band__register">{registerLabel(theme)}</span>
     </button>
   );

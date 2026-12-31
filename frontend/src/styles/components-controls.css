@@ -45,6 +45,7 @@
 
 .panel__head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
@@ -125,7 +126,12 @@
   border: 1px solid transparent;
   border-radius: var(--radius);
   transition: background-color var(--dur-1) var(--ease),
-    border-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+    border-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease),
+    transform 150ms ease-out;
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 .btn svg {
@@ -294,11 +300,13 @@
   flex-shrink: 0;
 }
 
+.chip svg { width: var(--chip-icon); height: var(--chip-icon); flex-shrink: 0; }
+
 .chip {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 3px 8px;
+  padding: var(--chip-pad-y) calc(var(--chip-pad-x) + var(--radius-chip)) var(--chip-pad-y) var(--chip-pad-x);
   font-size: var(--fs-xs);
   color: var(--text-secondary);
   background: var(--surface-sunken);

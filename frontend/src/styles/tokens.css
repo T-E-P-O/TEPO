@@ -1,4 +1,4 @@
-/* Token di design per Relazione e Sala operativa; compatibilità: Chrome/FF/Edge ≥100, Safari ≥15. */
+/* Token di design per i temi Chiaro e Scuro; compatibilità: Chrome/FF/Edge ≥100, Safari ≥15. */
 
 :root {
   /* Materiale primitivo (chiaro) */
@@ -16,7 +16,7 @@
   --petrol-700: #1f4e5a;
   --petrol-300: #7fb8c2;
 
-  /* Semantica del registro chiaro */
+  /* Semantica del tema Chiaro */
   color-scheme: light;
 
   --surface-page: var(--paper-100);
@@ -106,6 +106,9 @@
   --page-max: 1460px;
   --radius: 1px;
   --radius-chip: 2px;
+  --chip-pad-y: 3px;
+  --chip-pad-x: 9px;
+  --chip-icon: 13px;
 
   /* Movimento */
   --dur-1: 90ms;
@@ -114,7 +117,7 @@
   --ease: cubic-bezier(0.2, 0, 0, 1);
 }
 
-/* Registro scuro: Sala operativa */
+/* Tema Scuro */
 
 [data-theme="dark"] {
   color-scheme: dark;

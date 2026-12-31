@@ -5,3 +5,9 @@ springdoc:
     enabled: false
   swagger-ui:
     enabled: false
+
+# La demo serve la SPA dalla stessa origine: nessuna origine CORS ammessa
+# di default (le origini localhost restano solo per lo sviluppo locale).
+tepo:
+  cors:
+    allowed-origins: ${TEPO_CORS_ALLOWED_ORIGINS:}

@@ -108,19 +108,19 @@ const REASON_DESCRIPTIONS: Record<string, string> = {
     'Contribuisce all’obiettivo scelto e rispetta budget e vincoli dello scenario.',
   SELEZIONATO_PREREQUISITO:
     'Incluso perché è prerequisito di un altro intervento selezionato, anche se non contribuisce direttamente all’obiettivo.',
-  ESCLUSO_ESPLICITO: 'Nominato da un vincolo di esclusione esplicito.',
+  ESCLUSO_ESPLICITO: 'Escluso da te nello scenario. Per farlo rientrare, rimuovi la forzatura di esclusione.',
   ESCLUSO_INCOMPATIBILITA:
-    'Aggiungerlo al portafoglio violerebbe un’incompatibilità con un intervento già selezionato.',
+    'Non può convivere con un intervento già selezionato, secondo un vincolo fornito da chi conosce gli edifici. Cambierebbe solo rimuovendo quel vincolo o forzando l’esclusione dell’altro.',
   ESCLUSO_PREREQUISITO:
-    'Richiede un prerequisito che non è selezionato nel portafoglio corrente.',
+    'Richiede un altro intervento che non è nel portafoglio, secondo un vincolo fornito da chi conosce gli edifici. A parità di budget e obiettivo il risultato non cambia: servirebbe più budget o forzare l’inclusione di entrambi.',
   ESCLUSO_BUDGET_TOTALE:
-    'Da solo supera il budget totale dello scenario: non può entrare in alcun portafoglio.',
+    'Da solo costa più dell’intero budget: può entrare solo aumentando il budget.',
   ESCLUSO_MAX_NUMBER:
-    'Rientra nel limite massimo di interventi, che nel portafoglio corrente è già raggiunto.',
+    'Il limite massimo di interventi scelto nello scenario è già raggiunto: cambierebbe alzando o rimuovendo quel limite.',
   ESCLUSO_BUDGET_RESIDUO:
-    'Non entra nel budget residuo senza sostituire altri interventi.',
+    'Non entra nel budget rimasto: cambierebbe con più budget o escludendo altri interventi.',
   ESCLUSO_NON_OTTIMALE:
-    'Escluso dall’ottimo, ma la causa specifica non è deducibile dal solo risultato corrente. Servirebbe un’analisi controfattuale.'
+    'Con questo budget e questo obiettivo, altri interventi rendono di più. A parità di input il risultato è lo stesso: cambierebbe variando budget, obiettivo o forzature.'
 };
 
 const REASON_FAMILIES: Record<string, ReasonFamily> = {
@@ -206,8 +206,8 @@ export function provenanceTone(value: string): Tone {
 
 const SOURCE_LABELS: Record<ScenarioProposalSource, string> = {
   RULE_BASED: 'Regole locali',
-  LLM: 'LLM',
-  LLM_FALLBACK_RULE_BASED: 'LLM (fallback locale)'
+  LLM: 'Provider AI',
+  LLM_FALLBACK_RULE_BASED: 'Regole locali (provider non utilizzabile)'
 };
 
 const SOURCE_TONES: Record<ScenarioProposalSource, Tone> = {

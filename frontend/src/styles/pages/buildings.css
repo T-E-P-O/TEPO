@@ -49,3 +49,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.table tr.is-highlighted td {
+  background: var(--accent-quiet);
+}

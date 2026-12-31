@@ -50,8 +50,20 @@ export const STATE_PATH: Record<
 export const CARTO_KEY = (import.meta as unknown as { env?: Record<string, string> }).env
   ?.VITE_CARTO_API_KEY;
 
-// Tile: OpenStreetMap standard per il registro Relazione (dettagliato su Trento)
-// e OpenStreetMap Dark (o CartoDB se fornita API key) per il registro Sala operativa.
+// Livello base della mappa: OpenStreetMap è default e fallback; Google Maps
+// è opzionale e richiede la chiave da variabile ambiente Vite (build time),
+// mai committata. Senza chiave il selettore Google resta disabilitato.
+export type MapBaseLayer = 'osm' | 'google';
+
+export const GOOGLE_MAPS_KEY = (
+  import.meta as unknown as { env?: Record<string, string> }
+).env?.VITE_GOOGLE_MAPS_API_KEY?.trim() || undefined;
+
+// Tile: OpenStreetMap standard per il tema Chiara (dettagliato su Trento)
+// e OpenStreetMap Dark (o CartoDB se fornita API key) per il tema Scura.
+
+// Tile: OpenStreetMap standard per il tema Chiaro (dettagliato su Trento)
+// e OpenStreetMap Dark (o CartoDB se fornita API key) per il tema Scuro.
 export const TILES: Record<
   Theme,
   { url: string; attribution: string; label: string; className?: string }

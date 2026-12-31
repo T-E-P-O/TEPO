@@ -132,7 +132,12 @@ export default function SensitivityPage() {
         candidateOptionIds: selectedIds,
         points,
         minFactor,
-        maxFactor
+        maxFactor,
+        // Nessun vincolo fisso: lo sweep varia solo il budget.
+        incompatibilities: [],
+        prerequisites: [],
+        maxNumber: null,
+        maxNumberOptionIds: []
       });
       setResult(next);
     } catch (cause) {
@@ -150,11 +155,10 @@ export default function SensitivityPage() {
         subtitle="Sweep deterministico del budget sullo stesso set di interventi candidati. Ogni punto della griglia è una nuova ottimizzazione indipendente: nessun campionamento casuale."
       />
 
-      <Notice tone="info" title="Nota metodologica">
-        L'analisi varia un solo parametro — il budget — su una griglia definita di punti. Non è una
-        simulazione Monte Carlo e i vincoli dello scenario (incompatibilità, prerequisiti, limite
-        numerico) non sono inclusi in questa analisi.
-      </Notice>
+      <p className="hint">
+        Varia solo il budget, in {points} passi tra {Math.round(minFactor * 100)}% e{' '}
+        {Math.round(maxFactor * 100)}% del budget base; obiettivo e candidati restano quelli scelti.
+      </p>
 
       <section className="grid grid--wide-left">
         <Panel

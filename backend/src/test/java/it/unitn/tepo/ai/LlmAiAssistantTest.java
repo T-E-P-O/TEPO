@@ -94,7 +94,9 @@ class LlmAiAssistantTest {
         };
         ScenarioProposal p = buildWithClient(timeoutClient, configured()).propose("co2");
         assertEquals(ScenarioProposal.ProposalSource.LLM_FALLBACK_RULE_BASED, p.source());
-        assertTrue(p.warnings().stream().anyMatch(w -> w.contains("TIMEOUT")));
+        assertTrue(p.warnings().stream().anyMatch(w -> w.contains("regole locali")));
+        assertTrue(p.warnings().stream().noneMatch(w -> w.contains("TIMEOUT")),
+                "Niente gergo interno in interfaccia");
     }
 
     @Test
@@ -138,15 +140,73 @@ class LlmAiAssistantTest {
     }
 
     @Test
-    void missingBudgetIsFilledWithWarning() {
+    void missingBudgetStaysMissingAndIsAsked() {
         String json = """
                 {"budgetCents":null,"objective":"ECONOMIC_SAVING","excludedOptionIds":[]}
                 """;
         ScenarioProposal p = build(json, configured()).propose("risparmia");
         assertEquals(ScenarioProposal.ProposalSource.LLM, p.source());
         assertEquals(Objective.ECONOMIC_SAVING, p.objective());
-        assertTrue(p.missingInformation().contains("budgetCents"));
-        assertTrue(p.warnings().stream().anyMatch(w -> w.contains("default")));
+        assertNull(p.budgetCents(), "Nessun default 500.000 presentato come proposta");
+        assertTrue(p.missingInformation().stream().anyMatch(m -> m.startsWith("Budget:")));
+        assertTrue(p.warnings().stream().noneMatch(w -> w.contains("500")));
+    }
+
+    @Test
+    void jsonInsideTextAndCodeFenceIsExtracted() {
+        String response = "Ecco la proposta:\n```json\n"
+                + "{\"budgetCents\":1000000,\"objective\":\"ENERGY_SAVING\","
+                + "\"excludedOptionIds\":[],\"reasoning\":\"ok\",}\n```\nSpero vada bene";
+        ScenarioProposal p = build(response, configured()).propose("energia budget 10000");
+        assertEquals(ScenarioProposal.ProposalSource.LLM, p.source());
+        assertEquals(1000000L, p.budgetCents());
+    }
+
+    @Test
+    void invalidJsonRetriesOnceThenSucceeds() {
+        java.util.concurrent.atomic.AtomicInteger calls =
+                new java.util.concurrent.atomic.AtomicInteger();
+        LlmClient flaky = (sys, usr) -> calls.incrementAndGet() == 1
+                ? "non json"
+                : "{\"budgetCents\":2000000,\"objective\":\"CO2_REDUCTION\","
+                        + "\"excludedOptionIds\":[],\"reasoning\":\"ok\"}";
+        ScenarioProposal p = buildWithClient(flaky, configured()).propose("co2");
+        assertEquals(2, calls.get());
+        assertEquals(ScenarioProposal.ProposalSource.LLM, p.source());
+        assertEquals(2000000L, p.budgetCents());
+    }
+
+    @Test
+    void internalJargonFromProviderIsCleaned() {
+        String json = "{\"budgetCents\":null,\"objective\":null,\"excludedOptionIds\":[],"
+                + "\"missingInformation\":[\"budgetCents\"],"
+                + "\"warnings\":[\"testo non attendibile, override ENERGY_SAVING\"],"
+                + "\"reasoning\":\"budgetCents mancante\"}";
+        ScenarioProposal p = build(json, configured()).propose("qualcosa");
+        String visible = p.explanation() + p.warnings() + p.missingInformation();
+        assertFalse(visible.contains("budgetCents"));
+        assertFalse(visible.contains("ENERGY_SAVING"));
+        assertFalse(visible.contains("non attendibile"));
+        assertFalse(visible.contains("override"));
+    }
+
+    @Test
+    void maskedPromptHidesRealIdsAndTranslatesExclusionsBack() {
+        String[] captured = new String[1];
+        LlmClient fake = (sys, usr) -> {
+            captured[0] = usr;
+            return "{\"budgetCents\":1000000,\"objective\":\"ENERGY_SAVING\","
+                    + "\"excludedOptionIds\":[\"INT-002\"],\"warnings\":[],\"reasoning\":\"ok\"}";
+        };
+        AiProviderProperties p = configured();
+        p.setAggregateOnly(true);
+        ScenarioProposal proposal = buildWithClient(fake, p).propose("risparmia energia");
+        assertTrue(captured[0].contains("ED-001"));
+        assertTrue(captured[0].contains("INT-002"));
+        assertFalse(captured[0].contains("OPT-002"));
+        assertFalse(captured[0].contains("(B1/"));
+        assertFalse(proposal.candidateOptionIds().contains("OPT-002"));
+        assertTrue(proposal.candidateOptionIds().contains("OPT-001"));
     }
 
     @Test
@@ -156,13 +216,14 @@ class LlmAiAssistantTest {
     }
 
     @Test
-    void unknownObjectiveFallsBackToEnergySaving() {
+    void unknownObjectiveStaysMissing() {
         String json = """
                 {"budgetCents":1000000,"objective":"MADE_UP","excludedOptionIds":[]}
                 """;
         ScenarioProposal p = build(json, configured()).propose("x");
         assertEquals(ScenarioProposal.ProposalSource.LLM, p.source());
-        assertEquals(Objective.ENERGY_SAVING, p.objective());
-        assertTrue(p.warnings().stream().anyMatch(w -> w.toLowerCase().contains("obiettivo")));
+        assertNull(p.objective());
+        assertTrue(p.missingInformation().stream().anyMatch(m -> m.startsWith("Obiettivo:")));
+        assertTrue(p.warnings().stream().noneMatch(w -> w.contains("ENERGY_SAVING")));
     }
 }

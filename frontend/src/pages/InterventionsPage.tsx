@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/ui/Icon';
 import {
   Badge,
@@ -33,11 +33,41 @@ import {
   solverStatusTone
 } from '../lib/labels';
 import { fetchBuildings, fetchInterventions, fetchInterventionTypes } from '../services/api';
+import { ContextMenu, MenuButton, openOnContextMenu } from '../components/ui/ContextMenu';
+import type { ContextMenuState } from '../components/ui/ContextMenu';
+import { useContextActions } from '../hooks/useContextActions';
+import {
+  addDraftCandidates,
+  loadScenarioDraft,
+  saveScenarioDraft,
+  setDraftConstraint
+} from '../services/scenarioStore';
+import { useToast } from '../components/ui/Toast';
 import type { OptimizationResult } from '../types';
 import '../styles/pages/interventions.css';
 
 type StatusFilter = 'all' | 'selected' | 'excluded' | 'notEvaluated';
 type ScenarioStatus = 'selected' | 'excluded' | 'notEvaluated';
+
+type CostFilter =
+  | { kind: 'empty' }
+  | { kind: 'valid'; cents: number }
+  | { kind: 'invalid' };
+
+// Importo in euro non negativo: cifre con decimali facoltativi (virgola o
+// punto). Segni, lettere o separatori ripetuti sono invalidi, non «nessun
+// filtro»: con type="number" il browser li riduceva a stringa vuota e la
+// ricerca mostrava tutti gli interventi.
+function parseCostFilter(raw: string): CostFilter {
+  const value = raw.trim();
+  if (value === '') return { kind: 'empty' };
+  if (!/^(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(value)) return { kind: 'invalid' };
+  const cents = Number(value.replace(',', '.')) * 100;
+  if (!Number.isFinite(cents)) return { kind: 'invalid' };
+  return { kind: 'valid', cents };
+}
+
+const COST_FILTER_ERROR = 'Inserisci un importo valido, maggiore o uguale a 0 (solo cifre).';
 
 type InterventionRow = {
   id: string;
@@ -120,8 +150,50 @@ export default function InterventionsPage() {
   const last = session.last;
   const result = last?.result ?? null;
 
+  const [searchParams] = useSearchParams();
   const [query, setQuery] = useState('');
-  const [buildingFilter, setBuildingFilter] = useState('');
+  const [buildingFilter, setBuildingFilter] = useState(searchParams.get('building') ?? '');
+  const [menu, setMenu] = useState<ContextMenuState | null>(null);
+  const { interventionItems } = useContextActions();
+  const toast = useToast();
+  const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
+  const toggleChecked = (id: string) =>
+    setChecked((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const applyToChecked = (action: 'candidates' | 'include' | 'exclude') => {
+    const ids = Array.from(checked);
+    if (ids.length === 0) return;
+    const before = loadScenarioDraft();
+    if (action === 'candidates') addDraftCandidates(ids);
+    else ids.forEach((id) => setDraftConstraint(id, action));
+    setChecked(new Set());
+    toast.push({
+      kind: 'ok',
+      title:
+        action === 'candidates'
+          ? `${ids.length} interventi aggiunti ai candidati`
+          : action === 'include'
+            ? `${ids.length} inclusioni forzate`
+            : `${ids.length} interventi esclusi`,
+      action: {
+        label: 'Annulla',
+        onClick: () =>
+          saveScenarioDraft(
+            before ?? { candidateOptionIds: [], includeOptionIds: [], excludeOptionIds: [] }
+          )
+      }
+    });
+  };
+  const draft = loadScenarioDraft();
+
+  useEffect(() => {
+    const building = searchParams.get('building');
+    if (building) setBuildingFilter(building);
+  }, [searchParams]);
   const [typeFilter, setTypeFilter] = useState('');
   const [costMin, setCostMin] = useState('');
   const [costMax, setCostMax] = useState('');
@@ -151,17 +223,25 @@ export default function InterventionsPage() {
     [rows]
   );
 
+  const costMinFilter = parseCostFilter(costMin);
+  const costMaxFilter = parseCostFilter(costMax);
+  const costFilterInvalid =
+    costMinFilter.kind === 'invalid' || costMaxFilter.kind === 'invalid';
+
   const filtered = useMemo(() => {
+    // Con un importo invalido nessun risultato è attendibile: lista vuota ed
+    // errore sul campo, mai l'elenco completo come se il filtro non ci fosse.
+    if (costFilterInvalid) return [];
     const term = query.trim().toLowerCase();
-    const minCents = costMin.trim() === '' ? null : Number(costMin) * 100;
-    const maxCents = costMax.trim() === '' ? null : Number(costMax) * 100;
+    const minCents = costMinFilter.kind === 'valid' ? costMinFilter.cents : null;
+    const maxCents = costMaxFilter.kind === 'valid' ? costMaxFilter.cents : null;
     return rows.filter((row) => {
       if (buildingFilter && row.buildingId !== buildingFilter) return false;
       if (typeFilter && row.interventionTypeId !== typeFilter) return false;
-      if (minCents !== null && Number.isFinite(minCents) && row.investmentCostCents < minCents) {
+      if (minCents !== null && row.investmentCostCents < minCents) {
         return false;
       }
-      if (maxCents !== null && Number.isFinite(maxCents) && row.investmentCostCents > maxCents) {
+      if (maxCents !== null && row.investmentCostCents > maxCents) {
         return false;
       }
       if (!matchesStatusFilter(row.status, statusFilter)) return false;
@@ -304,28 +384,46 @@ export default function InterventionsPage() {
             </select>
           </Field>
 
-          <Field label="Costo minimo (EUR)" htmlFor="interventions-cost-min">
+          <Field
+            label="Costo minimo (EUR)"
+            htmlFor="interventions-cost-min"
+            error={costMinFilter.kind === 'invalid' ? COST_FILTER_ERROR : undefined}
+          >
             <input
               id="interventions-cost-min"
               className="input"
-              type="number"
-              min={0}
-              step={100}
+              type="text"
+              inputMode="decimal"
+              autoComplete="off"
+              spellCheck={false}
               value={costMin}
               placeholder="Nessun minimo"
+              aria-invalid={costMinFilter.kind === 'invalid' ? true : undefined}
+              aria-describedby={
+                costMinFilter.kind === 'invalid' ? 'interventions-cost-min-error' : undefined
+              }
               onChange={(event) => setCostMin(event.target.value)}
             />
           </Field>
 
-          <Field label="Costo massimo (EUR)" htmlFor="interventions-cost-max">
+          <Field
+            label="Costo massimo (EUR)"
+            htmlFor="interventions-cost-max"
+            error={costMaxFilter.kind === 'invalid' ? COST_FILTER_ERROR : undefined}
+          >
             <input
               id="interventions-cost-max"
               className="input"
-              type="number"
-              min={0}
-              step={100}
+              type="text"
+              inputMode="decimal"
+              autoComplete="off"
+              spellCheck={false}
               value={costMax}
               placeholder="Nessun massimo"
+              aria-invalid={costMaxFilter.kind === 'invalid' ? true : undefined}
+              aria-describedby={
+                costMaxFilter.kind === 'invalid' ? 'interventions-cost-max-error' : undefined
+              }
               onChange={(event) => setCostMax(event.target.value)}
             />
           </Field>
@@ -399,7 +497,9 @@ export default function InterventionsPage() {
                     </button>
                   }
                 >
-                  Prova ad allargare l&apos;intervallo di costo o a rimuovere lo stato selezionato.
+                  {costFilterInvalid
+                    ? 'Correggi l’importo di costo evidenziato per riprendere la ricerca.'
+                    : 'Prova ad allargare l’intervallo di costo o a rimuovere lo stato selezionato.'}
                 </EmptyState>
               ) : (
                 <EmptyState title="Nessun intervento in catalogo" icon="layers">
@@ -413,6 +513,9 @@ export default function InterventionsPage() {
                 <caption>Interventi candidati del catalogo demo</caption>
                 <thead>
                   <tr>
+                    <th scope="col" className="table__check">
+                      <span className="sr-only">Seleziona per azioni di gruppo</span>
+                    </th>
                     <SortableTh<InterventionRow> label="ID" sortKey="id" sorting={sorting} />
                     <SortableTh<InterventionRow>
                       label="Edificio"
@@ -453,15 +556,41 @@ export default function InterventionsPage() {
                     />
                     <th scope="col">Provenienza</th>
                     <th scope="col">Stato</th>
+                    <th scope="col" className="table__actions"><span className="sr-only">Azioni</span></th>
                   </tr>
                 </thead>
                 <tbody>
                   {sorting.sorted.map((row) => (
-                    <tr key={row.id}>
+                    <tr
+                      key={row.id}
+                      onContextMenu={openOnContextMenu((x, y, returnTo) =>
+                        setMenu({
+                          x,
+                          y,
+                          returnTo,
+                          label: `Azioni per ${row.name}`,
+                          items: interventionItems(row)
+                        })
+                      )}
+                    >
+                      <td className="table__check">
+                        <input
+                          type="checkbox"
+                          checked={checked.has(row.id)}
+                          onChange={() => toggleChecked(row.id)}
+                          aria-label={`Seleziona ${row.name} per azioni di gruppo`}
+                        />
+                      </td>
                       <td className="mono">{row.id}</td>
                       <td className="cell-muted">{row.buildingName}</td>
                       <td>
                         <span className="interventions-name">{row.name}</span>
+                        {draft?.includeOptionIds.includes(row.id) && (
+                          <Badge tone="accent">Forzato</Badge>
+                        )}
+                        {draft?.excludeOptionIds.includes(row.id) && (
+                          <Badge tone="warn">Escluso</Badge>
+                        )}
                         {row.description && (
                           <span className="interventions-description" title={row.description}>
                             {row.description}
@@ -482,6 +611,20 @@ export default function InterventionsPage() {
                       <td>
                         <Badge tone={statusTone(row.status)}>{statusLabel(row.status)}</Badge>
                       </td>
+                      <td className="table__actions">
+                        <MenuButton
+                          label={`Azioni per ${row.name}`}
+                          onOpen={(x, y, returnTo) =>
+                            setMenu({
+                              x,
+                              y,
+                              returnTo,
+                              label: `Azioni per ${row.name}`,
+                              items: interventionItems(row)
+                            })
+                          }
+                        />
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -490,6 +633,26 @@ export default function InterventionsPage() {
           )
         )}
       </Panel>
+      {checked.size > 0 && (
+        <div className="selection-toolbar" role="toolbar" aria-label="Azioni sugli interventi selezionati">
+          <span className="selection-toolbar__count" aria-live="polite">
+            {checked.size} selezionati
+          </span>
+          <button type="button" className="btn btn--sm" onClick={() => applyToChecked('candidates')}>
+            Aggiungi ai candidati
+          </button>
+          <button type="button" className="btn btn--sm" onClick={() => applyToChecked('include')}>
+            Forza inclusione
+          </button>
+          <button type="button" className="btn btn--sm" onClick={() => applyToChecked('exclude')}>
+            Escludi
+          </button>
+          <button type="button" className="btn btn--sm" onClick={() => setChecked(new Set())}>
+            Deseleziona
+          </button>
+        </div>
+      )}
+      <ContextMenu state={menu} onClose={() => setMenu(null)} />
     </div>
   );
 }

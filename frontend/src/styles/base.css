@@ -55,6 +55,13 @@ html {
   padding: 0;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  /* Overscroll: sopra la fascia nera, sotto la pagina. Senza questo il
+     browser mostra il bianco predefinito sopra la fascia in entrambi i temi. */
+  background: linear-gradient(
+    to bottom,
+    var(--surface-band) 50%,
+    var(--surface-page) 50%
+  );
 }
 
 body {
@@ -258,51 +265,23 @@ samp {
   line-height: var(--lh-normal);
 }
 
-/* Stampa: forza il registro Relazione e nasconde l'interfaccia dell'app */
+/* Cambio tema: transizioni ordinarie soppresse, reveal circolare sobrio. */
+.theme-switching *,
+.theme-switching *::before,
+.theme-switching *::after {
+  transition: none !important;
+}
 
-@media print {
-  html,
-  body {
-    background: #ffffff !important;
-    color: #17191c !important;
-  }
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
 
-  .band,
-  .rail,
-  .skip-link,
-  .no-print,
-  .toasts {
-    display: none !important;
-  }
+::view-transition-new(root) {
+  z-index: 1;
+}
 
-  .app__body {
-    display: block !important;
-  }
-
-  .main {
-    padding: 0 !important;
-    max-width: none !important;
-  }
-
-  .panel {
-    break-inside: avoid;
-    border-color: #a9a28f !important;
-    background: #ffffff !important;
-  }
-
-  thead {
-    display: table-header-group;
-  }
-
-  tr {
-    break-inside: avoid;
-  }
-
-  a {
-    text-decoration: none;
-  }
-
-  .page-head h1 {
-    font-size: 24pt;
-  }
+::view-transition-old(root) {
+  z-index: 0;
 }

@@ -18,8 +18,8 @@ import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.Set;
 
-// Protegge le scritture che modificano il catalogo (import CSV) e i metodi
-// distruttivi. Letture, ottimizzazione, analisi di sensibilita e proposta AI
+// Protegge le scritture che modificano il catalogo (import CSV, creazione
+// di edifici e interventi) e i metodi distruttivi. Letture, ottimizzazione, analisi di sensibilita e proposta AI
 // restano pubbliche: non modificano il catalogo e servono alla valutazione.
 // Senza token configurato (TEPO_ADMIN_TOKEN) gli endpoint protetti sono
 // disabilitati: la demo pubblica non accetta import anonimi.
@@ -35,7 +35,7 @@ public class AdminTokenFilter extends OncePerRequestFilter {
     public AdminTokenFilter(@Value("${tepo.admin.token:}") String adminToken) {
         this.adminToken = adminToken == null ? "" : adminToken.trim();
         if (this.adminToken.isEmpty()) {
-            log.warn("TEPO_ADMIN_TOKEN non configurato: import e metodi distruttivi disabilitati");
+            log.warn("TEPO_ADMIN_TOKEN non configurato: import, impostazioni admin e metodi distruttivi disabilitati");
         }
     }
 
@@ -54,7 +54,7 @@ public class AdminTokenFilter extends OncePerRequestFilter {
         String provided = request.getHeader("X-Admin-Token");
         if (provided == null || !constantTimeEquals(adminToken, provided.trim())) {
             writeProblem(response, 401, "Token amministratore richiesto",
-                    "Per importare dati serve l'intestazione X-Admin-Token con il token amministratore");
+                    "Per modificare il catalogo serve l'intestazione X-Admin-Token con il token amministratore");
             return;
         }
         chain.doFilter(request, response);
@@ -65,10 +65,23 @@ public class AdminTokenFilter extends OncePerRequestFilter {
         if (path == null || !path.startsWith("/api/")) {
             return false;
         }
+        if (path.startsWith("/api/admin/")) {
+            return true;
+        }
+        // Lista e gestione import salvati (#89): anche la lettura è protetta,
+        // nomi e date di import con dati reali non sono pubblici.
+        if (path.equals("/api/imports/datasets") || path.startsWith("/api/imports/datasets/")) {
+            return true;
+        }
         if (DESTRUCTIVE_METHODS.contains(request.getMethod())) {
             return true;
         }
-        return "POST".equals(request.getMethod()) && path.startsWith("/api/imports/");
+        if (!"POST".equals(request.getMethod())) {
+            return false;
+        }
+        return path.startsWith("/api/imports/")
+                || path.equals("/api/buildings") || path.startsWith("/api/buildings/")
+                || path.equals("/api/interventions") || path.startsWith("/api/interventions/");
     }
 
     private static boolean constantTimeEquals(String expected, String provided) {

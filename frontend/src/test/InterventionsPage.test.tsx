@@ -80,7 +80,9 @@ const PAYLOAD = {
   incompatibilities: [],
   prerequisites: [],
   maxNumber: null,
-  maxNumberOptionIds: []
+  maxNumberOptionIds: [],
+  includeOptionIds: [],
+  excludeOptionIds: []
 };
 
 const RESULT = {
@@ -194,6 +196,41 @@ describe('InterventionsPage', () => {
       'notEvaluated'
     );
     expect(screen.getAllByText('Non valutato')).toHaveLength(2);
+  });
+
+  it('con importi di costo non validi mostra errore e nessun risultato, mai tutti', async () => {
+    stubFetch(interventionsHandler());
+    renderPage();
+
+    await waitFor(() => expect(screen.getByText('Sostituzione caldaia')).toBeInTheDocument());
+
+    const costMin = screen.getByLabelText(/Costo minimo \(EUR\)/i);
+    const costMax = screen.getByLabelText(/Costo massimo \(EUR\)/i);
+
+    for (const invalid of ['.', '-', '+', '-5000', '12a']) {
+      await userEvent.clear(costMin);
+      await userEvent.type(costMin, invalid);
+      expect(costMin).toHaveValue(invalid);
+      expect(costMin).toHaveAttribute('aria-invalid', 'true');
+      expect(costMin).toHaveAttribute('aria-describedby', 'interventions-cost-min-error');
+      expect(screen.getByRole('alert')).toHaveTextContent(/importo valido/i);
+      expect(screen.queryByText('Sostituzione caldaia')).not.toBeInTheDocument();
+      expect(screen.queryByText('Relamping LED')).not.toBeInTheDocument();
+      expect(screen.getByText('0 di 2 interventi')).toBeInTheDocument();
+    }
+
+    await userEvent.clear(costMin);
+    await userEvent.type(costMax, '-1');
+    expect(costMax).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.queryByText('Sostituzione caldaia')).not.toBeInTheDocument();
+
+    // Corretto l'importo (virgola decimale italiana inclusa) la ricerca riprende.
+    await userEvent.clear(costMax);
+    await userEvent.type(costMax, '60000,50');
+    expect(costMax).not.toHaveAttribute('aria-invalid');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByText('Sostituzione caldaia')).toBeInTheDocument();
+    expect(screen.queryByText('Relamping LED')).not.toBeInTheDocument();
   });
 
   it('ordina per costo con le intestazioni accessibili', async () => {

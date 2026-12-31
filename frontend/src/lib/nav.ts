@@ -1,4 +1,7 @@
+import type { IconName } from '../components/ui/Icon';
+
 export type NavItem = {
+  icon: IconName;
   to: string;
   label: string;
   title: string;
@@ -17,6 +20,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       {
         to: '/',
+        icon: 'dashboard',
         label: 'Dashboard',
         title: 'Dashboard',
         number: '01',
@@ -24,6 +28,7 @@ export const NAV_GROUPS: NavGroup[] = [
       },
       {
         to: '/scenario',
+        icon: 'scenario',
         label: 'Scenario',
         title: 'Scenario Builder',
         number: '02',
@@ -31,6 +36,7 @@ export const NAV_GROUPS: NavGroup[] = [
       },
       {
         to: '/result',
+        icon: 'result',
         label: 'Risultato',
         title: 'Portafoglio proposto',
         number: '03',
@@ -38,6 +44,7 @@ export const NAV_GROUPS: NavGroup[] = [
       },
       {
         to: '/compare',
+        icon: 'compare',
         label: 'Confronto',
         title: 'Confronto scenari',
         number: '04',
@@ -45,6 +52,7 @@ export const NAV_GROUPS: NavGroup[] = [
       },
       {
         to: '/sensitivity',
+        icon: 'sensitivity',
         label: 'Sensibilità',
         title: 'Analisi di sensibilità',
         number: '05',
@@ -57,6 +65,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       {
         to: '/buildings',
+        icon: 'building',
         label: 'Edifici',
         title: 'Edifici',
         number: '06',
@@ -64,6 +73,7 @@ export const NAV_GROUPS: NavGroup[] = [
       },
       {
         to: '/interventions',
+        icon: 'layers',
         label: 'Interventi',
         title: 'Interventi candidati',
         number: '07',
@@ -71,6 +81,7 @@ export const NAV_GROUPS: NavGroup[] = [
       },
       {
         to: '/map',
+        icon: 'map',
         label: 'Mappa',
         title: 'Mappa degli edifici',
         number: '08',
@@ -78,10 +89,24 @@ export const NAV_GROUPS: NavGroup[] = [
       },
       {
         to: '/import',
+        icon: 'import',
         label: 'Import',
         title: 'Import CSV edifici',
         number: '09',
         description: 'Validazione e importazione di edifici da CSV.'
+      }
+    ]
+  },
+  {
+    label: 'Amministrazione',
+    items: [
+      {
+        to: '/ai-settings',
+        icon: 'settings',
+        label: 'Impostazioni AI',
+        title: 'Impostazioni AI',
+        number: '10',
+        description: 'Provider LLM, chiave API lato server e mascheramento dati.'
       }
     ]
   }

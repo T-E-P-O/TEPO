@@ -10,6 +10,8 @@ import ResultPage from './pages/ResultPage';
 import ComparePage from './pages/ComparePage';
 import ImportPage from './pages/ImportPage';
 import SensitivityPage from './pages/SensitivityPage';
+import AiSettingsPage from './pages/AiSettingsPage';
+import NotFoundPage from './pages/NotFoundPage';
 import { AppShell } from './components/shell/AppShell';
 import { ToastProvider } from './components/ui/Toast';
 import './styles/tokens.css';
@@ -21,6 +23,7 @@ import './styles/components-feedback.css';
 import './styles/components-content.css';
 import './styles/components-responsive.css';
 import './styles/charts.css';
+import './styles/print.css';
 
 function App() {
   return (
@@ -37,6 +40,8 @@ function App() {
             <Route path="/compare" element={<ComparePage />} />
             <Route path="/sensitivity" element={<SensitivityPage />} />
             <Route path="/import" element={<ImportPage />} />
+            <Route path="/ai-settings" element={<AiSettingsPage />} />
+            <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </AppShell>
       </ToastProvider>

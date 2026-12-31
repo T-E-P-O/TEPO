@@ -25,6 +25,7 @@ public class OptimizationService {
     private final OptimizationSolver solver;
     private final ExplanationService explanationService;
     private final ObjectMapper objectMapper;
+    private final CatalogRevisionService catalogRevisionService;
 
     @Value("${tepo.solver.primary-timeout-seconds:10}")
     private int primaryTimeoutSeconds = 10;
@@ -40,13 +41,15 @@ public class OptimizationService {
                                OptimizationRunRepository runRepository,
                                OptimizationSolver solver,
                                ExplanationService explanationService,
-                               ObjectMapper objectMapper) {
+                               ObjectMapper objectMapper,
+                               CatalogRevisionService catalogRevisionService) {
         this.buildingRepository = buildingRepository;
         this.optionRepository = optionRepository;
         this.runRepository = runRepository;
         this.solver = solver;
         this.explanationService = explanationService;
         this.objectMapper = objectMapper;
+        this.catalogRevisionService = catalogRevisionService;
     }
 
     @Transactional
@@ -105,9 +108,12 @@ public class OptimizationService {
             allConstraints.add(new ScenarioConstraint.BudgetConstraint(budgetCents));
         }
 
+        long catalogRevision = catalogRevisionService.currentRevision();
+        String snapshotId = scenarioId + "@" + catalogRevision;
+
         OptimizationProblem problem = new OptimizationProblem(
                 "1.0",
-                scenarioId,
+                snapshotId,
                 budgetCents,
                 objective,
                 1,
@@ -153,17 +159,23 @@ public class OptimizationService {
                 explanations
         );
 
-        persistRun(scenarioId, objective, budgetCents, result);
+        persistRun(scenarioId, snapshotId, catalogRevision, candidates, objective, budgetCents, result);
         return result;
     }
 
-    private void persistRun(String scenarioId, Objective objective, long budgetCents, OptimizationResult result) {
+    private void persistRun(String scenarioId, String snapshotId, long catalogRevision,
+                            List<CandidateOption> candidates, Objective objective,
+                            long budgetCents, OptimizationResult result) {
         try {
             OptimizationRun run = new OptimizationRun();
             run.setRunId(result.runId());
             run.setScenarioId(scenarioId);
             run.setProblemHash(result.problemHash());
-            run.setSnapshotId(scenarioId);
+            run.setSnapshotId(snapshotId);
+            run.setCatalogRevision(catalogRevision);
+            run.setCandidatesJson(serializeJson(candidates.stream()
+                    .sorted(Comparator.comparing(CandidateOption::id))
+                    .collect(Collectors.toList())));
             run.setObjective(objective);
             run.setBudgetCents(budgetCents);
             run.setTotalInvestmentCents(result.totalInvestmentCents());

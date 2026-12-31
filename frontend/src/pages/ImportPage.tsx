@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import type { ChangeEvent, DragEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Icon } from '../components/ui/Icon';
+import { Icon, IconSwap } from '../components/ui/Icon';
 import {
   Field,
   Notice,
@@ -12,8 +12,14 @@ import {
   StatGrid
 } from '../components/ui/primitives';
 import { useToast } from '../components/ui/Toast';
-import { commitImport, validateImport } from '../services/api';
-import type { ImportPreview, ImportResult } from '../types';
+import {
+  activateImportDataset,
+  commitImport,
+  deleteImportDataset,
+  fetchImportDatasets,
+  validateImport
+} from '../services/api';
+import type { ImportDataset, ImportDatasetState, ImportPreview, ImportResult } from '../types';
 import '../styles/pages/import.css';
 
 const REQUIRED_HEADER =
@@ -33,6 +39,19 @@ function errorMessage(cause: unknown, fallback: string): string {
   return cause instanceof Error && cause.message ? cause.message : fallback;
 }
 
+function datasetDate(value: string | null): string {
+  if (!value) return 'Sempre disponibile';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? value
+    : new Intl.DateTimeFormat('it-IT', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+}
+
+function provenanceLabel(dataset: ImportDataset): string {
+  if (dataset.id === 'demo') return 'Dati sintetici (demo)';
+  return dataset.synthetic ? 'Dati sintetici' : 'Dati reali autorizzati';
+}
+
 export default function ImportPage() {
   const toast = useToast();
   const [content, setContent] = useState('');
@@ -42,15 +61,29 @@ export default function ImportPage() {
   const [validating, setValidating] = useState(false);
   const [committing, setCommitting] = useState(false);
   const [dragging, setDragging] = useState(false);
-  const [adminToken, setAdminToken] = useState(
-    () => window.sessionStorage.getItem('tepo-admin-token') ?? ''
-  );
+  // Token solo in memoria di pagina, mai in storage del browser.
+  const [adminToken, setAdminToken] = useState('');
+  const [copiedHeader, setCopiedHeader] = useState(false);
+  const [datasetName, setDatasetName] = useState('');
+  const [provenance, setProvenance] = useState<'SYNTHETIC' | 'REAL'>('SYNTHETIC');
+  const [publicationAuthorized, setPublicationAuthorized] = useState(false);
+  const [datasetState, setDatasetState] = useState<ImportDatasetState | null>(null);
+  const [datasetsLoading, setDatasetsLoading] = useState(false);
+  const [datasetsError, setDatasetsError] = useState<string | null>(null);
+  const [busyDatasetId, setBusyDatasetId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const trimmed = content.trim();
   const currentStep = result ? 3 : preview ? 2 : 1;
   const canValidate = trimmed.length > 0 && !validating && !committing;
   const canCommit =
-    preview !== null && preview.valid > 0 && !validating && !committing && result === null;
+    preview !== null &&
+    preview.valid > 0 &&
+    !validating &&
+    !committing &&
+    result === null &&
+    (provenance !== 'REAL' || publicationAuthorized);
+  const activeDataset = datasetState?.datasets.find((dataset) => dataset.active) ?? null;
   const invalidRows = preview ? preview.rows.filter((row) => row.errors.length > 0) : [];
   const skippedDetails = result?.skippedDetails ?? [];
   const reconciliationMismatch =
@@ -62,8 +95,77 @@ export default function ImportPage() {
     setError(null);
   };
 
+  const refreshDatasets = useCallback(async (token: string) => {
+    setDatasetsLoading(true);
+    try {
+      const next = await fetchImportDatasets(token);
+      setDatasetState(next);
+      setDatasetsError(null);
+    } catch (cause) {
+      setDatasetsError(
+        errorMessage(cause, 'Import salvati non caricati: serve il token amministratore.')
+      );
+    } finally {
+      setDatasetsLoading(false);
+    }
+  }, []);
+
+  const handleActivateDataset = async (id: string) => {
+    if (busyDatasetId || datasetState?.activeDatasetId === id) return;
+    setBusyDatasetId(id);
+    setError(null);
+    try {
+      const next = await activateImportDataset(id, adminToken);
+      setDatasetState(next);
+      setDatasetsError(null);
+      setConfirmDeleteId(null);
+      toast.push({
+        kind: 'ok',
+        title: id === 'demo' ? 'Dataset demo attivo' : 'Dataset attivato',
+        text:
+          id === 'demo'
+            ? 'Catalogo tornato al dataset demo con dati sintetici.'
+            : 'Il catalogo usa ora gli edifici di questo import.'
+      });
+    } catch (cause) {
+      const message = errorMessage(cause, 'Attivazione non riuscita.');
+      setError(message);
+      toast.push({ kind: 'crit', title: 'Attivazione non riuscita', text: message });
+    } finally {
+      setBusyDatasetId(null);
+    }
+  };
+
+  const handleDeleteDataset = async (dataset: ImportDataset) => {
+    if (busyDatasetId) return;
+    setBusyDatasetId(dataset.id);
+    setError(null);
+    try {
+      const next = await deleteImportDataset(dataset.id, adminToken);
+      setDatasetState(next);
+      setDatasetsError(null);
+      setConfirmDeleteId(null);
+      toast.push({
+        kind: 'ok',
+        title: 'Import rimosso',
+        text: dataset.active
+          ? `${dataset.name} rimosso: catalogo tornato al dataset demo sintetico.`
+          : `${dataset.name} rimosso dagli import salvati.`
+      });
+    } catch (cause) {
+      const message = errorMessage(cause, 'Rimozione non riuscita.');
+      setError(message);
+      toast.push({ kind: 'crit', title: 'Rimozione non riuscita', text: message });
+    } finally {
+      setBusyDatasetId(null);
+    }
+  };
+
   const loadExample = () => {
     setContent(EXAMPLE_CSV);
+    setDatasetName('Esempio sintetico');
+    setProvenance('SYNTHETIC');
+    setPublicationAuthorized(false);
     clearOutcome();
   };
 
@@ -130,8 +232,13 @@ export default function ImportPage() {
     setCommitting(true);
     setError(null);
     try {
-      const next = await commitImport(content, adminToken);
+      const next = await commitImport(content, adminToken, {
+        name: datasetName.trim() || undefined,
+        provenance,
+        publicationAuthorized: provenance === 'REAL' ? publicationAuthorized : undefined
+      });
       setResult(next);
+      void refreshDatasets(adminToken);
       toast.push({
         kind: next.skipped > 0 ? 'warn' : 'ok',
         title: 'Import completato',
@@ -170,7 +277,7 @@ export default function ImportPage() {
             aria-current={currentStep === Number(step.number) ? 'step' : undefined}
           >
             <span className="import-stepper__number" aria-hidden="true">
-              {currentStep > Number(step.number) ? '✓' : step.number}
+              {currentStep > Number(step.number) ? <Icon name="check" size={13} /> : step.number}
             </span>
             <span className="import-stepper__label">{step.label}</span>
             <span className="import-stepper__hint">{step.hint}</span>
@@ -181,6 +288,19 @@ export default function ImportPage() {
       <details className="details import-format">
         <summary>Formato richiesto</summary>
         <pre className="import-format__code">{REQUIRED_HEADER}</pre>
+        <button
+          type="button"
+          className="btn btn--ghost btn--sm"
+          onClick={() => {
+            void navigator.clipboard?.writeText(REQUIRED_HEADER).then(() => {
+              setCopiedHeader(true);
+              window.setTimeout(() => setCopiedHeader(false), 2000);
+            });
+          }}
+        >
+          <IconSwap name={copiedHeader ? 'check' : 'copy'} size={13} />
+          {copiedHeader ? 'Intestazione copiata' : 'Copia intestazione'}
+        </button>
         <p className="hint">
           Separatore: virgola · Decimali: punto o virgola · Encoding: UTF-8 (BOM tollerato) · Righe
           vuote ignorate.
@@ -235,6 +355,56 @@ export default function ImportPage() {
           </p>
         </div>
 
+        <div className="import-dataset-fields">
+          <Field
+            label="Nome import"
+            htmlFor="import-name"
+            help="Nome con cui questo import resta salvato e riconoscibile nella lista."
+          >
+            <input
+              id="import-name"
+              className="input"
+              type="text"
+              maxLength={160}
+              value={datasetName}
+              placeholder="Esempio: Edifici comunali 2026"
+              onChange={(event) => setDatasetName(event.target.value)}
+            />
+          </Field>
+          <Field
+            label="Provenienza dati"
+            htmlFor="import-provenance"
+            help="Dichiarata da chi importa: i dati reali non si pubblicano senza autorizzazione."
+          >
+            <select
+              id="import-provenance"
+              className="input"
+              value={provenance}
+              onChange={(event) => {
+                setProvenance(event.target.value as 'SYNTHETIC' | 'REAL');
+                setPublicationAuthorized(false);
+              }}
+            >
+              <option value="SYNTHETIC">Dati sintetici</option>
+              <option value="REAL">Dati reali</option>
+            </select>
+          </Field>
+        </div>
+
+        {provenance === 'REAL' && (
+          <label className="import-authorization">
+            <input
+              type="checkbox"
+              checked={publicationAuthorized}
+              onChange={(event) => setPublicationAuthorized(event.target.checked)}
+            />
+            <span>
+              Confermo di avere l'autorizzazione a pubblicare questi dati reali nel catalogo.
+              Senza autorizzazione l'import viene rifiutato dal server.
+            </span>
+          </label>
+        )}
+
         <Field
           label="Token amministratore"
           htmlFor="import-token"
@@ -249,7 +419,7 @@ export default function ImportPage() {
             placeholder="Token amministratore"
             onChange={(event) => {
               setAdminToken(event.target.value);
-              window.sessionStorage.setItem('tepo-admin-token', event.target.value);
+              // niente persistenza del token
             }}
           />
         </Field>
@@ -276,7 +446,12 @@ export default function ImportPage() {
             disabled={!canCommit}
             aria-describedby="import-commit-hint"
           >
-            {committing ? <Spinner label="Importazione in corso" /> : (
+            {committing ? <Spinner label="Importazione in corso" /> : result ? (
+              <>
+                <Icon name="check" size={14} className="check-draw" />
+                Importato
+              </>
+            ) : (
               <>
                 <Icon name="import" size={14} />
                 Importa i record validi
@@ -305,8 +480,10 @@ export default function ImportPage() {
           <p id="import-commit-hint" className="hint">
             {canCommit
               ? `Pronti a importare ${preview?.valid ?? 0} righe valide.`
-              : preview
-                ? preview.valid === 0
+              : preview && provenance === 'REAL' && !publicationAuthorized
+                ? 'Conferma l\u2019autorizzazione alla pubblicazione dei dati reali per importare.'
+                : preview
+                  ? preview.valid === 0
                   ? 'Nessuna riga valida: correggi gli errori e rivalida prima di importare.'
                   : 'Import già eseguito: modifica il contenuto per ricominciare.'
                 : 'Valida il CSV per abilitare l\u2019importazione.'}
@@ -314,10 +491,158 @@ export default function ImportPage() {
         </div>
       </Panel>
 
+      <Panel
+        title="Dataset attivo e import salvati"
+        index="02"
+        subtitle="Una sola fonte importata alla volta sopra la base demo. Il dataset demo è sintetico e sempre disponibile."
+        actions={
+          <button
+            type="button"
+            className="btn btn--ghost btn--sm"
+            onClick={() => void refreshDatasets(adminToken)}
+            disabled={datasetsLoading}
+          >
+            {datasetsLoading ? 'Caricamento…' : 'Aggiorna lista'}
+          </button>
+        }
+      >
+        <div className="import-stack">
+          <Field
+            label="Dataset attivo"
+            htmlFor="import-active-dataset"
+            help={
+              datasetState
+                ? 'Scegli dal menu: il catalogo edifici e la mappa usano subito la fonte scelta.'
+                : 'Inserisci il token amministratore qui sopra e aggiorna la lista per vedere gli import salvati.'
+            }
+          >
+            <select
+              id="import-active-dataset"
+              className="input"
+              value={datasetState?.activeDatasetId ?? 'demo'}
+              disabled={!datasetState || busyDatasetId !== null}
+              onChange={(event) => void handleActivateDataset(event.target.value)}
+            >
+              {(datasetState?.datasets ?? [
+                {
+                  id: 'demo',
+                  name: 'Dataset demo',
+                  provenance: 'SYNTHETIC' as const,
+                  synthetic: true,
+                  active: true,
+                  createdAt: null,
+                  buildingCount: 0
+                }
+              ]).map((dataset) => (
+                <option key={dataset.id} value={dataset.id}>
+                  {dataset.name} — {provenanceLabel(dataset)}
+                </option>
+              ))}
+            </select>
+          </Field>
+
+          {activeDataset && (
+            <Notice tone={activeDataset.synthetic ? 'info' : 'warn'} title="Fonte attiva" role="status">
+              {activeDataset.id === 'demo'
+                ? 'È attivo il dataset demo: dati sintetici, non dati reali del Comune.'
+                : `${activeDataset.name}: ${provenanceLabel(activeDataset).toLowerCase()}, ${activeDataset.buildingCount} edifici nel catalogo.`}
+            </Notice>
+          )}
+
+          {!datasetState && (
+            <Notice tone="warn" title="Import salvati non visibili senza token" role="status">
+              La lista richiede il token amministratore. Finché non la carichi, considera attiva
+              la base demo con dati sintetici dichiarati.
+            </Notice>
+          )}
+
+          {datasetState && (
+            <div className="table-wrap">
+              <table className="table table--compact">
+                <caption>Import salvati con stato e data di importazione</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Import</th>
+                    <th scope="col">Stato</th>
+                    <th scope="col">Data</th>
+                    <th scope="col">Edifici</th>
+                    <th scope="col">Azioni</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {datasetState.datasets.map((dataset) => (
+                    <tr key={dataset.id} className={dataset.active ? 'import-dataset--active' : undefined}>
+                      <td>
+                        <span className="import-dataset__name">{dataset.name}</span>
+                        <span className="import-dataset__meta">{provenanceLabel(dataset)}</span>
+                      </td>
+                      <td>{dataset.active ? 'Attivo' : 'Salvato'}</td>
+                      <td>{datasetDate(dataset.createdAt)}</td>
+                      <td className="num">{dataset.buildingCount}</td>
+                      <td>
+                        {confirmDeleteId === dataset.id ? (
+                          <span className="import-dataset__confirm">
+                            <span>
+                              Rimuovere {dataset.name}?
+                              {dataset.active
+                                ? ' È attivo: il catalogo torna al dataset demo sintetico.'
+                                : ''}
+                            </span>
+                            <button
+                              type="button"
+                              className="btn btn--danger btn--sm"
+                              disabled={busyDatasetId !== null}
+                              onClick={() => void handleDeleteDataset(dataset)}
+                            >
+                              Conferma rimozione
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn--ghost btn--sm"
+                              disabled={busyDatasetId !== null}
+                              onClick={() => setConfirmDeleteId(null)}
+                            >
+                              Annulla
+                            </button>
+                          </span>
+                        ) : (
+                          <span className="import-dataset__actions">
+                            {!dataset.active && (
+                              <button
+                                type="button"
+                                className="btn btn--secondary btn--sm"
+                                disabled={busyDatasetId !== null}
+                                onClick={() => void handleActivateDataset(dataset.id)}
+                              >
+                                {dataset.id === 'demo' ? 'Torna alla demo' : 'Attiva'}
+                              </button>
+                            )}
+                            {dataset.id !== 'demo' && (
+                              <button
+                                type="button"
+                                className="btn btn--ghost btn--sm"
+                                disabled={busyDatasetId !== null}
+                                onClick={() => setConfirmDeleteId(dataset.id)}
+                              >
+                                Rimuovi
+                              </button>
+                            )}
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </Panel>
+
       {preview && (
         <Panel
           title="Esito della validazione"
-          index="02"
+          index="03"
           subtitle="Nessuna scrittura eseguita. Controlla le righe con errori prima di importare."
         >
           <div className="import-stack">
@@ -365,7 +690,7 @@ export default function ImportPage() {
       {result && (
         <Panel
           title="Esito dell'import"
-          index="03"
+          index="04"
           subtitle="Riconciliazione tra record inseriti, record scartati e righe del CSV."
         >
           <div className="import-stack">

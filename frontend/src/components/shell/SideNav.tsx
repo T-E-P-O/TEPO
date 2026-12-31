@@ -1,16 +1,59 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import { NAV_GROUPS } from '../../lib/nav';
 import { useSession } from '../../hooks/useSession';
 import { useToast } from '../ui/Toast';
 import { formatEur } from '../../lib/format';
-import { clearAll } from '../../services/scenarioStore';
-import { Icon } from '../ui/Icon';
+import { clearAll, deleteScenario } from '../../services/scenarioStore';
+import {
+  ConfirmDialog,
+  ContextMenu,
+  MenuButton,
+  openOnContextMenu
+} from '../ui/ContextMenu';
+import type { ContextMenuState } from '../ui/ContextMenu';
+import { useContextActions } from '../../hooks/useContextActions';
+import { Icon, IconSwap } from '../ui/Icon';
+import { prefetchRoute } from '../../services/api';
+
+const RAIL_KEY = 'tepo:rail-collapsed';
 
 export function SideNav() {
+  const [collapsed, setCollapsed] = useState(
+    () => window.localStorage.getItem(RAIL_KEY) === '1'
+  );
+  useEffect(() => {
+    document.documentElement.classList.toggle('rail-collapsed', collapsed);
+    try {
+      window.localStorage.setItem(RAIL_KEY, collapsed ? '1' : '0');
+    } catch {
+      // niente
+    }
+  }, [collapsed]);
   const session = useSession();
   const toast = useToast();
   const [confirmReset, setConfirmReset] = useState(false);
+  const [menu, setMenu] = useState<ContextMenuState | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<'A' | 'B' | null>(null);
+  const { scenarioItems } = useContextActions();
+
+  const openScenarioMenu = (
+    slot: 'A' | 'B',
+    x: number,
+    y: number,
+    returnTo: HTMLElement | null
+  ) =>
+    setMenu({
+      x,
+      y,
+      returnTo,
+      label: `Azioni per Scenario ${slot}`,
+      items: scenarioItems(
+        slot,
+        slot === 'A' ? Boolean(session.scenarioB) : Boolean(session.scenarioA),
+        () => setConfirmDelete(slot)
+      )
+    });
 
   const reset = () => {
     clearAll();
@@ -18,12 +61,12 @@ export function SideNav() {
     toast.push({
       kind: 'ok',
       title: 'Sessione reimpostata',
-      text: 'Scenari A/B e ultimo risultato sono stati rimossi da questa sessione.'
+      text: 'Scenari A/B, bozza e ultimo risultato sono stati rimossi da questa sessione.'
     });
   };
 
   return (
-    <nav className="rail" aria-label="Sezioni dell'applicazione">
+    <nav className={`rail${collapsed ? ' rail--collapsed' : ''}`} aria-label="Sezioni dell'applicazione">
       {NAV_GROUPS.map((group) => (
         <div className="rail__group" key={group.label}>
           <p className="rail__group-label">{group.label}</p>
@@ -33,16 +76,31 @@ export function SideNav() {
               to={item.to}
               end={item.to === '/'}
               className={({ isActive }) => `rail__link${isActive ? ' is-active' : ''}`}
-              title={item.description}
+              title={collapsed ? item.label : item.description}
+              onMouseEnter={() => prefetchRoute(item.to)}
+              onFocus={() => prefetchRoute(item.to)}
             >
+              <Icon name={item.icon} size={15} className="rail__icon" />
+              <span className="rail__text">{item.label}</span>
               <span className="rail__num" aria-hidden="true">
                 {item.number}
               </span>
-              <span className="rail__text">{item.label}</span>
             </NavLink>
           ))}
         </div>
       ))}
+
+      <button
+        type="button"
+        className="rail__toggle"
+        aria-expanded={!collapsed}
+        aria-label={collapsed ? 'Espandi la navigazione' : 'Riduci la navigazione a icone'}
+        title={collapsed ? 'Espandi la navigazione' : 'Riduci la navigazione a icone'}
+        onClick={() => setCollapsed((value) => !value)}
+      >
+        <IconSwap name={collapsed ? 'chevron-down' : 'chevron-up'} size={14} />
+        <span className="rail__text">{collapsed ? 'Espandi' : 'Riduci a icone'}</span>
+      </button>
 
       <div className="rail__session">
         <p className="rail__session-title">
@@ -50,28 +108,46 @@ export function SideNav() {
           <span aria-hidden="true">A/B</span>
         </p>
 
-        <div className="slot-line">
+        <div
+          className="slot-line"
+          onContextMenu={session.scenarioA ? openOnContextMenu((x, y, returnTo) => openScenarioMenu('A', x, y, returnTo)) : undefined}
+        >
           <span>
             <strong>A</strong>
             {session.scenarioA ? ' · salvato' : ''}
           </span>
           {session.scenarioA ? (
-            <span className="num" title={session.scenarioA.name}>
-              {formatEur(session.scenarioA.result.totalInvestmentCents)}
-            </span>
+            <>
+              <span className="num" title={session.scenarioA.name}>
+                {formatEur(session.scenarioA.result.totalInvestmentCents)}
+              </span>
+              <MenuButton
+                label={`Azioni per Scenario A`}
+                onOpen={(x, y, returnTo) => openScenarioMenu('A', x, y, returnTo)}
+              />
+            </>
           ) : (
             <span className="slot-empty">—</span>
           )}
         </div>
-        <div className="slot-line">
+        <div
+          className="slot-line"
+          onContextMenu={session.scenarioB ? openOnContextMenu((x, y, returnTo) => openScenarioMenu('B', x, y, returnTo)) : undefined}
+        >
           <span>
             <strong>B</strong>
             {session.scenarioB ? ' · salvato' : ''}
           </span>
           {session.scenarioB ? (
-            <span className="num" title={session.scenarioB.name}>
-              {formatEur(session.scenarioB.result.totalInvestmentCents)}
-            </span>
+            <>
+              <span className="num" title={session.scenarioB.name}>
+                {formatEur(session.scenarioB.result.totalInvestmentCents)}
+              </span>
+              <MenuButton
+                label={`Azioni per Scenario B`}
+                onOpen={(x, y, returnTo) => openScenarioMenu('B', x, y, returnTo)}
+              />
+            </>
           ) : (
             <span className="slot-empty">—</span>
           )}
@@ -104,6 +180,26 @@ export function SideNav() {
           </button>
         )}
       </div>
+      <ContextMenu state={menu} onClose={() => setMenu(null)} />
+      {confirmDelete && (
+        <ConfirmDialog
+          title={`Eliminare Scenario ${confirmDelete}?`}
+          confirmLabel={`Elimina Scenario ${confirmDelete}`}
+          onCancel={() => setConfirmDelete(null)}
+          onConfirm={() => {
+            deleteScenario(confirmDelete);
+            toast.push({
+              kind: 'ok',
+              title: `Scenario ${confirmDelete} eliminato`,
+              text: 'Lo slot è di nuovo libero in questa sessione.'
+            });
+            setConfirmDelete(null);
+          }}
+        >
+          Lo scenario salvato nello slot {confirmDelete} verrà rimosso da questa sessione.
+          L&apos;operazione non è annullabile.
+        </ConfirmDialog>
+      )}
     </nav>
   );
 }

@@ -12,7 +12,9 @@ const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
   saveLastResult: vi.fn(),
   saveAsScenario: vi.fn(),
-  loadScenario: vi.fn()
+  loadScenario: vi.fn(),
+  loadScenarioDraft: vi.fn(),
+  saveScenarioDraft: vi.fn()
 }));
 
 vi.mock('react-router-dom', () => ({
@@ -22,7 +24,9 @@ vi.mock('react-router-dom', () => ({
 vi.mock('../services/scenarioStore', () => ({
   saveLastResult: mocks.saveLastResult,
   saveAsScenario: mocks.saveAsScenario,
-  loadScenario: mocks.loadScenario
+  loadScenario: mocks.loadScenario,
+  loadScenarioDraft: mocks.loadScenarioDraft,
+  saveScenarioDraft: mocks.saveScenarioDraft
 }));
 
 import ScenarioBuilder from '../pages/ScenarioBuilder';
@@ -151,6 +155,7 @@ describe('ScenarioBuilder', () => {
     mocks.saveAsScenario.mockReset();
     mocks.loadScenario.mockReset();
     mocks.loadScenario.mockReturnValue(null);
+    mocks.loadScenarioDraft.mockReturnValue(null);
     window.sessionStorage.clear();
   });
 
@@ -160,7 +165,7 @@ describe('ScenarioBuilder', () => {
     vi.unstubAllGlobals();
   });
 
-  it('mostra parametri, vincoli demo leggibili e nota di metodo', async () => {
+  it('mostra parametri senza vincoli demo fissi', async () => {
     stubApi();
     renderPage();
 
@@ -170,19 +175,8 @@ describe('ScenarioBuilder', () => {
 
     await screen.findByText('LED scuola 1');
 
-    expect(screen.getByText('Vincoli applicati')).toBeInTheDocument();
-    expect(screen.getByText('Incompatibilità')).toBeInTheDocument();
-    expect(screen.getByText('Prerequisiti')).toBeInTheDocument();
-
-    const constraints = screen.getByText('Vincoli applicati').closest('.panel');
-    expect(constraints).not.toBeNull();
-    const constraintsScope = within(constraints as HTMLElement);
-    expect(constraintsScope.getByText(/OPT-001/)).toBeInTheDocument();
-    expect(constraintsScope.getByText(/FV scuola 1/)).toBeInTheDocument();
-    expect(constraintsScope.getByText(/OPT-014/)).toBeInTheDocument();
-    expect(constraintsScope.getByText(/PdC scuola 7/)).toBeInTheDocument();
-
-    expect(constraintsScope.getByText(/L'analisi di sensibilità non li riporta/)).toBeInTheDocument();
+    expect(screen.queryByText('Vincoli applicati')).not.toBeInTheDocument();
+    expect(screen.getByText(/Nessun vincolo inventato/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Apri$/i })).toBeInTheDocument();
   });
 
@@ -272,7 +266,7 @@ describe('ScenarioBuilder', () => {
     expect(mocks.navigate).not.toHaveBeenCalled();
   });
 
-  it('invia il payload con i vincoli demo, salva e naviga al risultato', async () => {
+  it('invia il payload senza vincoli inventati, salva e naviga al risultato', async () => {
     const fetchMock = stubApi();
     await renderReady();
 
@@ -294,10 +288,12 @@ describe('ScenarioBuilder', () => {
     expect(body).toMatchObject({
       budgetCents: 50_000_000,
       objective: 'ENERGY_SAVING',
-      incompatibilities: [['OPT-001', 'OPT-021']],
-      prerequisites: [['OPT-014', 'OPT-013']],
+      incompatibilities: [],
+      prerequisites: [],
       maxNumber: null,
-      maxNumberOptionIds: []
+      maxNumberOptionIds: [],
+      includeOptionIds: [],
+      excludeOptionIds: []
     });
     expect(body.candidateOptionIds).toEqual([
       'OPT-001',
@@ -319,6 +315,27 @@ describe('ScenarioBuilder', () => {
       RESULT
     );
     expect(await screen.findByText('Ottimizzazione completata')).toBeInTheDocument();
+  });
+
+  it('invia include/exclude scelti nel ledger e li rimuove deselezionando', async () => {
+    const fetchMock = stubApi();
+    await renderReady();
+
+    await userEvent.selectOptions(screen.getByLabelText('Vincolo per LED scuola 1'), 'include');
+    await userEvent.selectOptions(screen.getByLabelText('Vincolo per FV scuola 1'), 'exclude');
+    // Deselezionare un candidato rimuove il suo vincolo.
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Seleziona FV scuola 1' }));
+    expect(screen.getByLabelText('Vincolo per FV scuola 1')).toHaveValue('');
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Seleziona FV scuola 1' }));
+    await userEvent.selectOptions(screen.getByLabelText('Vincolo per FV scuola 1'), 'exclude');
+
+    await userEvent.click(optimizeButton());
+    await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith('/result'));
+    const call = fetchMock.mock.calls.find(([input]) =>
+      String(input).includes('/api/scenarios/SCN-DEMO/optimize'));
+    const body = JSON.parse(String(call?.[1]?.body)) as Record<string, unknown>;
+    expect(body.includeOptionIds).toEqual(['OPT-001']);
+    expect(body.excludeOptionIds).toEqual(['OPT-021']);
   });
 
   it('mostra lo stato di caricamento durante l’ottimizzazione', async () => {

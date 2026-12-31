@@ -1,9 +1,9 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
 import { BarList } from '../components/charts';
 import { ReasonExplorer, toChipTone } from '../components/result/ReasonExplorer';
-import { Icon } from '../components/ui/Icon';
+import { Icon, IconSwap } from '../components/ui/Icon';
 import {
   Badge,
   Chip,
@@ -16,6 +16,7 @@ import {
   Stat,
   StatGrid
 } from '../components/ui/primitives';
+import { PrintHead, PrintHint } from '../components/ui/PrintHead';
 import { useToast } from '../components/ui/Toast';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { useSession } from '../hooks/useSession';
@@ -49,6 +50,7 @@ import {
 } from '../lib/labels';
 import { fetchBuildings, fetchInterventions } from '../services/api';
 import { saveAsScenario } from '../services/scenarioStore';
+import { PortfolioPlanner } from '../components/result/PortfolioPlanner';
 import '../styles/pages/result.css';
 
 // Pagina
@@ -57,6 +59,7 @@ export default function ResultPage() {
   const session = useSession();
   const navigate = useNavigate();
   const toast = useToast();
+  const [justSaved, setJustSaved] = useState<'A' | 'B' | null>(null);
   const optionsQuery = useAsyncData(() => fetchInterventions(), []);
   const buildingsQuery = useAsyncData(() => fetchBuildings(), []);
 
@@ -104,6 +107,8 @@ export default function ResultPage() {
     const name = slot === 'A' ? 'Scenario A' : 'Scenario B';
     const occupied = slot === 'A' ? session.scenarioA : session.scenarioB;
     saveAsScenario(slot, name, payload, result);
+    setJustSaved(slot);
+    window.setTimeout(() => setJustSaved(null), 1600);
     toast.push({
       kind: 'ok',
       title: `${name} salvato`,
@@ -128,6 +133,14 @@ export default function ResultPage() {
 
   return (
     <div className="page result-page">
+      <PrintHead
+        title="Portafoglio proposto"
+        meta={[
+          `Esecuzione ${result.runId} · ${formatDateTime(last.savedAt)}`,
+          `Hash problema ${truncateMiddle(result.problemHash, 14, 8)}`
+        ]}
+      />
+
       <PageHeader
         eyebrow="Sezione 03 · Decisione"
         title="Portafoglio proposto"
@@ -145,7 +158,7 @@ export default function ResultPage() {
               </Chip>
               <button
                 type="button"
-                className="btn btn--secondary btn--sm"
+                className={`btn btn--secondary btn--sm${justSaved === 'A' ? ' btn--confirm-pulse' : ''}`}
                 title={
                   session.scenarioA
                     ? 'Sostituisci lo scenario salvato nello slot A'
@@ -153,7 +166,8 @@ export default function ResultPage() {
                 }
                 onClick={() => saveSlot('A')}
               >
-                Salva in A
+                <IconSwap name={justSaved === 'A' || session.scenarioA ? 'bookmark-check' : 'bookmark'} size={13} />
+                {justSaved === 'A' ? 'Salvato in A' : 'Salva in A'}
               </button>
             </span>
             <span className="result-slot">
@@ -162,7 +176,7 @@ export default function ResultPage() {
               </Chip>
               <button
                 type="button"
-                className="btn btn--secondary btn--sm"
+                className={`btn btn--secondary btn--sm${justSaved === 'B' ? ' btn--confirm-pulse' : ''}`}
                 title={
                   session.scenarioB
                     ? 'Sostituisci lo scenario salvato nello slot B'
@@ -170,7 +184,8 @@ export default function ResultPage() {
                 }
                 onClick={() => saveSlot('B')}
               >
-                Salva in B
+                <IconSwap name={justSaved === 'B' || session.scenarioB ? 'bookmark-check' : 'bookmark'} size={13} />
+                {justSaved === 'B' ? 'Salvato in B' : 'Salva in B'}
               </button>
             </span>
             <button
@@ -184,6 +199,7 @@ export default function ResultPage() {
               }
               onClick={() => duplicate('A')}
             >
+              <Icon name="copy" size={13} />
               Duplica A come what-if
             </button>
             <button
@@ -197,6 +213,7 @@ export default function ResultPage() {
               }
               onClick={() => duplicate('B')}
             >
+              <Icon name="copy" size={13} />
               Duplica B come what-if
             </button>
             <button
@@ -217,10 +234,11 @@ export default function ResultPage() {
             <button
               type="button"
               className="btn btn--secondary btn--sm"
+              title="Stampa o salva in PDF la vista pulita del portafoglio, in A4 con intestazione TEPO"
               onClick={() => window.print()}
             >
               <Icon name="printer" size={13} />
-              Stampa
+              Stampa / PDF
             </button>
           </>
         }
@@ -240,6 +258,10 @@ export default function ResultPage() {
           per attivare il pulsante.
         </span>
       </PageHeader>
+
+      <PrintHint>
+        Per includere tutte le motivazioni, espandi «Mostra tutti» prima di stampare.
+      </PrintHint>
 
       <div className="audit-strip" role="group" aria-label="Dati di audit dell’esecuzione">
         <span className="audit-strip__item">
@@ -415,6 +437,16 @@ export default function ResultPage() {
           </Panel>
         </div>
       </section>
+
+      <PortfolioPlanner
+        runId={result.runId}
+        options={result.selectedOptionsId
+          .map((id) => optionMap.get(id))
+          .filter((option): option is NonNullable<typeof option> => Boolean(option))}
+        buildings={buildings}
+        prerequisites={payload.prerequisites ?? []}
+        annualBudgetCents={Math.round(budgetCents / 5)}
+      />
 
       <Panel
         title="Perché questa soluzione?"

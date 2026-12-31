@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CircleMarker, MapContainer, Popup, TileLayer, useMap } from 'react-leaflet';
+import { useSearchParams } from 'react-router-dom';
 import 'leaflet/dist/leaflet.css';
 import { fetchInterventions, fetchMapBuildings } from '../services/api';
 import { useAsyncData } from '../hooks/useAsyncData';
@@ -18,8 +19,10 @@ import {
 } from '../components/ui/primitives';
 import { Icon } from '../components/ui/Icon';
 import { BuildingDetails } from '../components/map/BuildingDetails';
+import { GoogleBaseLayer } from '../components/map/GoogleBaseLayer';
 import {
   DEFAULT_CENTER,
+  GOOGLE_MAPS_KEY,
   STATE_LEGEND,
   STATE_META,
   STATE_ORDER,
@@ -28,10 +31,14 @@ import {
   TILES,
   markerRadius
 } from '../lib/mapConfig';
-import type { BuildingRow, BuildingState } from '../lib/mapConfig';
+import type { BuildingRow, BuildingState, MapBaseLayer } from '../lib/mapConfig';
 import { formatNumber } from '../lib/format';
 import { selectedCountLabel } from '../lib/labels';
 import type { Building, InterventionOption } from '../types';
+import { ContextMenu, MenuButton, openOnContextMenu } from '../components/ui/ContextMenu';
+import type { ContextMenuState } from '../components/ui/ContextMenu';
+import { useContextActions } from '../hooks/useContextActions';
+import { useHoverIntent } from '../lib/hoverIntent';
 import '../styles/pages/map.css';
 
 function MapController({ selectedBuilding }: { selectedBuilding: Building | null }) {
@@ -63,6 +70,26 @@ function MapController({ selectedBuilding }: { selectedBuilding: Building | null
   return null;
 }
 
+
+// Anteprima edificio: larghezza contenuta, flip a destra se a sinistra non
+// c'è spazio, clamp dentro il viewport con margine di 8px su ogni lato.
+export const HOVER_CARD_WIDTH = 264;
+const HOVER_EDGE = 8;
+
+export function hoverCardPosition(
+  anchor: { left: number; right: number; top: number },
+  viewport: { width: number; height: number },
+  cardHeight = 0
+): { top: number; left: number } {
+  const width = Math.min(HOVER_CARD_WIDTH, viewport.width - HOVER_EDGE * 2);
+  let left = anchor.left - width - 16;
+  if (left < HOVER_EDGE) left = anchor.right + 16;
+  left = Math.min(Math.max(HOVER_EDGE, left), Math.max(HOVER_EDGE, viewport.width - width - HOVER_EDGE));
+  const maxTop = Math.max(HOVER_EDGE, viewport.height - cardHeight - HOVER_EDGE);
+  const top = Math.min(Math.max(HOVER_EDGE, anchor.top), maxTop);
+  return { top, left };
+}
+
 const EMPTY_BUILDINGS: Building[] = [];
 const EMPTY_OPTIONS: InterventionOption[] = [];
 
@@ -72,9 +99,67 @@ export default function MapPage() {
   const buildingsQuery = useAsyncData(fetchMapBuildings, []);
   const interventionsQuery = useAsyncData(() => fetchInterventions(), []);
 
+  const [searchParams] = useSearchParams();
   const [search, setSearch] = useState('');
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(searchParams.get('building'));
+  const [menu, setMenu] = useState<ContextMenuState | null>(null);
+  const [stateFilter, setStateFilter] = useState<BuildingState | 'all'>('all');
+  const [baseLayer, setBaseLayer] = useState<MapBaseLayer>(() =>
+    GOOGLE_MAPS_KEY && window.localStorage.getItem('tepo:map-layer') === 'google'
+      ? 'google'
+      : 'osm'
+  );
+  const [googleFailed, setGoogleFailed] = useState(false);
+  const chooseBaseLayer = (layer: MapBaseLayer) => {
+    setBaseLayer(layer);
+    if (layer === 'google') setGoogleFailed(false);
+    try {
+      window.localStorage.setItem('tepo:map-layer', layer);
+    } catch {
+      // localStorage può essere negato: la scelta vale per la sessione.
+    }
+  };
+  const onGoogleError = useCallback(() => {
+    setGoogleFailed(true);
+    setBaseLayer('osm');
+  }, []);
+  const { buildingItems } = useContextActions();
+  const [hoverCard, setHoverCard] = useState<{ id: string; top: number; left: number } | null>(null);
+  const hoverPanelRef = useRef<HTMLDivElement>(null);
+  const hoverIntent = useHoverIntent({
+    activeId: hoverCard?.id ?? null,
+    panelRef: hoverPanelRef,
+    onActivate: (id, event) => {
+      const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+      const pos = hoverCardPosition(rect, { width: window.innerWidth, height: window.innerHeight });
+      setHoverCard({ id, ...pos });
+    },
+    onClose: () => setHoverCard(null)
+  });
   const listRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+
+  // Clamp verticale con l'altezza reale della scheda: mai fuori dal viewport.
+  useLayoutEffect(() => {
+    if (!hoverCard) return;
+    const node = hoverPanelRef.current;
+    if (!node) return;
+    const maxTop = Math.max(8, window.innerHeight - node.offsetHeight - 8);
+    const maxLeft = Math.max(8, window.innerWidth - node.offsetWidth - 8);
+    const top = Math.min(Math.max(8, hoverCard.top), maxTop);
+    const left = Math.min(Math.max(8, hoverCard.left), maxLeft);
+    if (top !== hoverCard.top || left !== hoverCard.left) {
+      setHoverCard({ ...hoverCard, top, left });
+    }
+  }, [hoverCard]);
+
+  useEffect(() => {
+    if (!hoverCard) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setHoverCard(null);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [hoverCard]);
 
   const buildings = buildingsQuery.data ?? EMPTY_BUILDINGS;
   const options = interventionsQuery.data ?? EMPTY_OPTIONS;
@@ -171,6 +256,32 @@ export default function MapPage() {
 
   const tiles = TILES[theme];
 
+  const openBuildingMenu = (
+    row: BuildingRow,
+    x: number,
+    y: number,
+    returnTo: HTMLElement | null
+  ) =>
+    setMenu({
+      x,
+      y,
+      returnTo,
+      label: `Azioni per ${row.building.name}`,
+      items: buildingItems(
+        row.building,
+        (optionsByBuilding.get(row.building.id) ?? []).map((option) => option.id),
+        {
+          detailLabel: 'Dettaglio edificio',
+          mapLabel: 'Centra sulla mappa',
+          onDetail: () => selectBuilding(row.building.id)
+        }
+      ).map((item) =>
+        item.id === 'mappa'
+          ? { ...item, onSelect: () => selectBuilding(row.building.id) }
+          : item
+      )
+    });
+
   const selectBuilding = (buildingId: string) => {
     setSelectedId(buildingId);
     const node = listRefs.current.get(buildingId);
@@ -187,7 +298,7 @@ export default function MapPage() {
         subtitle="Planimetria tecnica degli edifici del dataset demo. La dimensione del marcatore rappresenta l'investimento; colore, contorno e chip testuali descrivono lo stato rispetto all'ultimo risultato in sessione."
         actions={
           <Badge tone="info" dot>
-            Registro: {registerLabel(theme)}
+            Tema: {registerLabel(theme)}
           </Badge>
         }
       />
@@ -204,9 +315,72 @@ export default function MapPage() {
           <div className="stack">
             <Panel
               title="Planimetria"
-              subtitle={`${tiles.label} · edifici sul territorio di Trento`}
+              subtitle={`${baseLayer === 'google' ? 'Google Maps' : tiles.label} · edifici sul territorio di Trento`}
               flush
             >
+              {!buildingsQuery.loading && rows.length > 0 && (
+                <div className="map-toolbar" role="toolbar" aria-label="Filtri di stato della mappa">
+                  <span className="map-toolbar__label">
+                    <Icon name="filter" size={13} /> Stato
+                  </span>
+                  <button
+                    type="button"
+                    className="map-toolbar__btn"
+                    aria-pressed={stateFilter === 'all'}
+                    onClick={() => setStateFilter('all')}
+                  >
+                    Tutti
+                  </button>
+                  {STATE_ORDER.map((state) => (
+                    <button
+                      key={state}
+                      type="button"
+                      className="map-toolbar__btn"
+                      aria-pressed={stateFilter === state}
+                      onClick={() => setStateFilter(state)}
+                    >
+                      {STATE_META[state].label}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {!buildingsQuery.loading && rows.length > 0 && (
+                <div className="map-layer-row" role="group" aria-label="Livello base della mappa">
+                  <span className="map-toolbar__label">
+                    <Icon name="layers" size={13} /> Livello
+                  </span>
+                  <button
+                    type="button"
+                    className="map-toolbar__btn"
+                    aria-pressed={baseLayer === 'osm'}
+                    onClick={() => chooseBaseLayer('osm')}
+                  >
+                    OpenStreetMap
+                  </button>
+                  <button
+                    type="button"
+                    className="map-toolbar__btn"
+                    aria-pressed={baseLayer === 'google'}
+                    disabled={!GOOGLE_MAPS_KEY}
+                    title={
+                      GOOGLE_MAPS_KEY
+                        ? 'Livello base Google Maps'
+                        : 'Google Maps non configurato: manca la chiave VITE_GOOGLE_MAPS_API_KEY'
+                    }
+                    onClick={() => chooseBaseLayer('google')}
+                  >
+                    Google Maps
+                  </button>
+                </div>
+              )}
+              {googleFailed && (
+                <div className="map-layer-notice">
+                  <Notice tone="warn" title="Google Maps non disponibile">
+                    Caricamento fallito o chiave rifiutata: è mostrato il livello
+                    OpenStreetMap.
+                  </Notice>
+                </div>
+              )}
               <div className="map-canvas" role="region" aria-label="Mappa degli edifici">
                 {buildingsQuery.loading ? (
                   <LoadingBlock rows={3} label="Caricamento edifici sulla mappa" />
@@ -224,15 +398,25 @@ export default function MapPage() {
                     className="map-canvas__leaflet"
                     style={{ height: "100%", width: "100%", minHeight: "520px" }}
                   >
-                    <TileLayer
-                      key={`tile-${theme}`}
-                      url={tiles.url}
-                      attribution={tiles.attribution}
-                      className={tiles.className}
-                      maxZoom={19}
-                    />
+                    {baseLayer === 'google' && GOOGLE_MAPS_KEY ? (
+                      <GoogleBaseLayer
+                        apiKey={GOOGLE_MAPS_KEY}
+                        theme={theme}
+                        onError={onGoogleError}
+                      />
+                    ) : (
+                      <TileLayer
+                        key={`tile-${theme}`}
+                        url={tiles.url}
+                        attribution={tiles.attribution}
+                        className={tiles.className}
+                        maxZoom={19}
+                      />
+                    )}
                     <MapController selectedBuilding={selectedRow?.building ?? null} />
-                    {rows.map((row) => {
+                    {rows
+                      .filter((row) => stateFilter === 'all' || row.state === stateFilter)
+                      .map((row) => {
                       const stroke = STATE_STROKE[row.state][theme];
                       const path = STATE_PATH[row.state];
                       return (
@@ -247,7 +431,18 @@ export default function MapPage() {
                             weight: path.weight,
                             dashArray: path.dashArray
                           }}
-                          eventHandlers={{ click: () => selectBuilding(row.building.id) }}
+                          eventHandlers={{
+                            click: () => selectBuilding(row.building.id),
+                            contextmenu: (event) => {
+                              event.originalEvent.preventDefault();
+                              openBuildingMenu(
+                                row,
+                                event.originalEvent.clientX,
+                                event.originalEvent.clientY,
+                                null
+                              );
+                            }
+                          }}
                         >
                           <Popup>
                             <div className="map-popup">
@@ -274,6 +469,12 @@ export default function MapPage() {
                                 >
                                   Dettagli interventi ({row.optionCount})
                                 </button>
+                                <MenuButton
+                                  label={`Azioni per ${row.building.name}`}
+                                  onOpen={(x, y, returnTo) =>
+                                    openBuildingMenu(row, x, y, returnTo)
+                                  }
+                                />
                               </div>
                             </div>
                           </Popup>
@@ -367,15 +568,22 @@ export default function MapPage() {
                     : 'Prova con un nome, un indirizzo o una tipologia diversa.'}
                 </EmptyState>
               ) : (
-                <ul className="map-list" aria-label="Elenco degli edifici">
+                <ul className="map-list" aria-label="Elenco degli edifici" {...hoverIntent.containerProps}>
                   {filteredRows.map((row) => {
                     const isSelected = row.building.id === selectedId;
                     return (
-                      <li key={row.building.id}>
+                      <li
+                        key={row.building.id}
+                        className="map-list__row"
+                        onContextMenu={openOnContextMenu((x, y, returnTo) =>
+                          openBuildingMenu(row, x, y, returnTo)
+                        )}
+                      >
                         <button
                           type="button"
                           className={`map-list__item${isSelected ? ' is-selected' : ''}`}
                           aria-pressed={isSelected}
+                          {...hoverIntent.triggerProps(row.building.id)}
                           onClick={() => selectBuilding(row.building.id)}
                           ref={(node) => {
                             if (node) listRefs.current.set(row.building.id, node);
@@ -399,6 +607,10 @@ export default function MapPage() {
                             )}
                           </span>
                         </button>
+                        <MenuButton
+                          label={`Azioni per ${row.building.name}`}
+                          onOpen={(x, y, returnTo) => openBuildingMenu(row, x, y, returnTo)}
+                        />
                       </li>
                     );
                   })}
@@ -425,6 +637,36 @@ export default function MapPage() {
           </aside>
         </section>
       )}
+      {hoverCard && (() => {
+        const row = rows.find((r) => r.building.id === hoverCard.id);
+        if (!row) return null;
+        const items = buildingItems(
+          row.building,
+          (optionsByBuilding.get(row.building.id) ?? []).map((option) => option.id),
+          { detailLabel: 'Dettaglio edificio', mapLabel: 'Centra sulla mappa', onDetail: () => selectBuilding(row.building.id) }
+        );
+        return (
+          <div
+            ref={hoverPanelRef}
+            className="hover-card"
+            style={{ top: hoverCard.top, left: hoverCard.left }}
+            {...hoverIntent.panelProps}
+          >
+            <strong>{row.building.name}</strong>
+            <span className="map-list__meta">
+              {row.building.buildingType ?? 'Tipologia non indicata'} · {selectedCountLabel(row.optionCount)}
+            </span>
+            <div className="hover-card__actions">
+              {items.filter((item) => !item.disabled).map((item) => (
+                <button key={item.id} type="button" className="btn btn--ghost btn--sm" onClick={() => { item.onSelect(); setHoverCard(null); }}>
+                  {item.icon && <Icon name={item.icon} size={14} />} {item.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        );
+      })()}
+      <ContextMenu state={menu} onClose={() => setMenu(null)} />
     </div>
   );
 }

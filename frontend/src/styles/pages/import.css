@@ -147,3 +147,90 @@
     border-bottom: 0;
   }
 }
+
+/* Linea di progresso collegata tra gli step e drag con sollevamento. */
+.import-stepper__item {
+  position: relative;
+}
+
+.import-stepper__item::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  height: 2px;
+  width: 0;
+  background: var(--accent);
+  transition: width var(--dur-3) var(--ease);
+}
+
+.import-stepper__item.is-done::after {
+  width: 100%;
+  background: var(--ok);
+}
+
+.import-stepper__item.is-current::after {
+  width: 50%;
+}
+
+.import-drop {
+  transition: border-color var(--dur-2) var(--ease), transform var(--dur-2) var(--ease),
+    box-shadow var(--dur-2) var(--ease);
+}
+
+.import-drop.is-dragging {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+
+/* Dataset salvati (#89): lista sobria, attivo evidenziato senza effetti. */
+
+.import-dataset-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.import-authorization {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  margin: var(--space-3) 0;
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+}
+
+.import-authorization input {
+  margin-top: 2px;
+  flex: none;
+}
+
+.import-dataset--active {
+  background: var(--accent-quiet);
+}
+
+.import-dataset__name {
+  display: block;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.import-dataset__meta {
+  display: block;
+  font-size: var(--fs-micro);
+  color: var(--text-tertiary);
+}
+
+.import-dataset__actions,
+.import-dataset__confirm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+@media (max-width: 720px) {
+  .import-dataset-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
