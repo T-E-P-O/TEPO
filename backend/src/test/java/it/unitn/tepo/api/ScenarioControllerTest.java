@@ -13,6 +13,9 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
 
+import it.unitn.tepo.optimization.ScenarioConstraint;
+import org.mockito.ArgumentCaptor;
+
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
@@ -109,6 +112,59 @@ class ScenarioControllerTest {
                         .content(body))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("incompatibilities")));
+    }
+
+    @Test
+    void optimizePassesIncludeExcludeConstraints() throws Exception {
+        OptimizationResult fake = new OptimizationResult(
+                "run-2", "hash", List.of("OPT-001"), List.of("OPT-002"),
+                100L, 0L, 500L, 500L, 500L, 500L,
+                SolverStatus.OPTIMAL, true, true, List.of());
+        when(service.optimize(eq("SCN"), any(Long.class), any(Objective.class), any(), any()))
+                .thenReturn(fake);
+        String body = """
+                {"budgetCents": 1000, "objective": "ENERGY_SAVING",
+                 "candidateOptionIds": ["OPT-001", "OPT-002"],
+                 "includeOptionIds": ["OPT-001"], "excludeOptionIds": ["OPT-002"]}
+                """;
+        mockMvc.perform(post("/api/scenarios/SCN/optimize")
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk());
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<ScenarioConstraint>> captor = ArgumentCaptor.forClass(List.class);
+        org.mockito.Mockito.verify(service).optimize(eq("SCN"), any(Long.class),
+                any(Objective.class), captor.capture(), any());
+        org.junit.jupiter.api.Assertions.assertTrue(captor.getValue().contains(
+                new ScenarioConstraint.IncludeConstraint("OPT-001")));
+        org.junit.jupiter.api.Assertions.assertTrue(captor.getValue().contains(
+                new ScenarioConstraint.ExcludeConstraint("OPT-002")));
+    }
+
+    @Test
+    void optimizeWithOverlappingIncludeExcludeIsBadRequest() throws Exception {
+        String body = """
+                {"budgetCents": 1000, "objective": "ENERGY_SAVING",
+                 "candidateOptionIds": ["OPT-001"],
+                 "includeOptionIds": ["OPT-001"], "excludeOptionIds": ["OPT-001"]}
+                """;
+        mockMvc.perform(post("/api/scenarios/SCN/optimize")
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(
+                        org.hamcrest.Matchers.containsString("includeOptionIds")));
+    }
+
+    @Test
+    void optimizeWithIncludeOutsideCandidatesIsBadRequest() throws Exception {
+        String body = """
+                {"budgetCents": 1000, "objective": "ENERGY_SAVING",
+                 "candidateOptionIds": ["OPT-001"], "includeOptionIds": ["OPT-999"]}
+                """;
+        mockMvc.perform(post("/api/scenarios/SCN/optimize")
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(
+                        org.hamcrest.Matchers.containsString("non tra i candidati")));
     }
 
     @Test
