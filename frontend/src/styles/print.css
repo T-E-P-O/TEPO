@@ -1,0 +1,361 @@
+/* TEPO — Stampa condivisa di tutte le pagine.
+   Documento A4 con margini ampi: il contenuto resta ben staccato dai bordi,
+   così le eventuali intestazioni aggiunte dal browser (titolo, URL, data,
+   numero di pagina) non toccano il contenuto. Quelle righe sono un'opzione
+   della finestra di stampa del browser: il CSS non può rimuoverle, la nota
+   a schermo (.print-hint) dice come disattivarle. Il documento porta una
+   propria intestazione (.print-head) e la propria numerazione. */
+
+@page {
+  size: A4;
+  margin: 24mm 18mm 26mm;
+
+  @bottom-left {
+    content: "TEPO — Trento Energy Portfolio Optimizer";
+    font-family: "Inter", "Segoe UI", system-ui, sans-serif;
+    font-size: 8.5pt;
+    color: #4c525a;
+  }
+
+  @bottom-right {
+    content: "Pagina " counter(page) " di " counter(pages);
+    font-family: "Inter", "Segoe UI", system-ui, sans-serif;
+    font-size: 8.5pt;
+    color: #4c525a;
+  }
+}
+
+/* Intestazione del documento stampato: solo in stampa/PDF. */
+.print-head {
+  display: none;
+}
+
+/* Nota a schermo vicino all'azione di stampa: mai nel documento. */
+.print-hint {
+  margin-top: calc(-1 * var(--space-3));
+  max-width: 92ch;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-normal);
+  color: var(--text-tertiary);
+}
+
+@media print {
+  /* Tema Chiaro forzato e palette bianco/nero: ogni indicatore si legge
+     anche stampato in bianco e nero, senza dipendere dal colore. */
+  html,
+  body {
+    background: #ffffff !important;
+    color: #17191c !important;
+  }
+
+  .page,
+  .provenance {
+    color-scheme: light;
+    --surface-panel: #ffffff;
+    --surface-sunken: #ffffff;
+    --text-primary: #17191c;
+    --text-secondary: #33383e;
+    --text-tertiary: #4c525a;
+    --rule: #9a9a9a;
+    --rule-strong: #6f6f6f;
+    --accent: #33383e;
+    --accent-ink: #17191c;
+    --accent-quiet: #ffffff;
+    --ok: #17191c;
+    --ok-bg: #ffffff;
+    --warn: #17191c;
+    --warn-bg: #ffffff;
+    --crit: #17191c;
+    --crit-bg: #ffffff;
+    --info: #17191c;
+    --info-bg: #ffffff;
+    --chart-1: #33383e;
+    color: #17191c;
+    background: #ffffff;
+  }
+
+  /* Niente interfaccia: navigazione, banda, azioni, pulsanti, campi. */
+  .band,
+  .rail,
+  .skip-link,
+  .no-print,
+  .toasts,
+  .print-hint,
+  .page-head__actions,
+  .page button,
+  .page input,
+  .page select,
+  .page textarea {
+    display: none !important;
+  }
+
+  .app__body {
+    display: block !important;
+  }
+
+  .main {
+    padding: 0 !important;
+    max-width: none !important;
+  }
+
+  .main__inner {
+    max-width: none !important;
+  }
+
+  /* Block, non flex: le sezioni lunghe si frammentano tra le pagine
+     senza lasciare mezza pagina vuota prima di una sezione. */
+  .page {
+    display: block;
+    font-size: 11px;
+  }
+
+  .page > * {
+    margin-bottom: 14px;
+  }
+
+  .page > *:last-child {
+    margin-bottom: 0;
+  }
+
+  /* Intestazione propria: logo vero, titolo del documento, data. */
+  .print-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding-bottom: 8px;
+    border-bottom: 2px solid #17191c;
+  }
+
+  .print-head__brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .print-head__logo {
+    width: 36px;
+    height: 36px;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .print-head__word {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.15;
+  }
+
+  .print-head__word strong {
+    font-family: var(--font-display);
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+  }
+
+  .print-head__word span {
+    font-size: 9.5px;
+    color: #4c525a;
+  }
+
+  .print-head__meta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 1px;
+    font-size: 9.5px;
+    line-height: 1.35;
+    color: #33383e;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+
+  .print-head__meta > span:first-child {
+    font-size: 11px;
+    font-weight: 600;
+    color: #17191c;
+  }
+
+  /* Titolo compatto: l'intestazione porta già il nome del documento. */
+  .page-head {
+    position: static;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #6f6f6f;
+    background: #ffffff;
+  }
+
+  .page-head__eyebrow {
+    display: none;
+  }
+
+  .page-head h1 {
+    margin-top: 0;
+    font-size: 19pt;
+    line-height: 1.1;
+  }
+
+  .page-head__sub {
+    margin-top: 4px;
+    font-size: 11px;
+    color: #33383e;
+  }
+
+  .badge,
+  .chip {
+    color: #17191c;
+    background: #ffffff;
+    border-color: #6f6f6f;
+    white-space: normal;
+  }
+
+  .badge__dot {
+    background: #17191c;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  /* KPI: valori neri su bianco, etichette e unità in testo pieno. */
+  .stat-grid {
+    background: #ffffff;
+    border-color: #9a9a9a;
+    break-inside: avoid;
+  }
+
+  .stat {
+    padding: 8px 10px;
+    border-right-color: #c4c4c4;
+  }
+
+  .stat__label,
+  .stat__hint,
+  .stat__unit {
+    color: #4c525a;
+  }
+
+  .stat__label {
+    white-space: normal;
+  }
+
+  .stat__value {
+    font-size: 16px;
+    color: #17191c;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .panel {
+    background: #ffffff;
+    border-color: #9a9a9a;
+    break-inside: avoid;
+  }
+
+  /* I pannelli con tabella si spezzano tra le pagine, mai a metà riga. */
+  .panel:has(.table) {
+    break-inside: auto;
+  }
+
+  .panel__head {
+    min-height: 0;
+    padding: 7px 10px;
+    border-bottom-color: #c4c4c4;
+    break-after: avoid;
+  }
+
+  .panel__title {
+    font-size: 13px;
+  }
+
+  .panel__sub,
+  .panel__index {
+    color: #4c525a;
+  }
+
+  .panel__body {
+    padding: 10px;
+  }
+
+  .notice {
+    color: #17191c;
+    background: #ffffff;
+    border-color: #6f6f6f;
+  }
+
+  /* Tabelle: niente tagli orizzontali, intestazioni ripetute a ogni pagina. */
+  .table-wrap {
+    overflow: visible;
+    border-color: #9a9a9a;
+    background: #ffffff;
+  }
+
+  .table {
+    font-size: 10px;
+  }
+
+  .table caption {
+    padding: 5px 6px;
+    color: #33383e;
+    border-bottom-color: #c4c4c4;
+  }
+
+  .table thead {
+    display: table-header-group;
+  }
+
+  .table tfoot {
+    display: table-footer-group;
+  }
+
+  .table thead th {
+    position: static;
+    padding: 5px 6px;
+    color: #17191c;
+    background: #ececec;
+    border-bottom: 1px solid #6f6f6f;
+    white-space: normal;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .table tbody td,
+  .table tbody th {
+    padding: 5px 6px;
+    color: #17191c;
+    border-bottom-color: #c4c4c4;
+    overflow-wrap: break-word;
+  }
+
+  .table tbody tr {
+    break-inside: avoid;
+    background: #ffffff;
+  }
+
+  .table .cell-muted,
+  .table .mono {
+    color: #33383e;
+  }
+
+  .table .mono {
+    white-space: nowrap;
+  }
+
+  a {
+    color: #17191c;
+    text-decoration: none;
+  }
+
+  /* Provenienza dati in chiusura del documento. */
+  .provenance {
+    margin-top: 14px;
+    padding-top: 8px;
+    border-top: 1px solid #9a9a9a;
+    font-size: 9px;
+    color: #33383e;
+  }
+
+  .provenance__dot {
+    background: #33383e;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
