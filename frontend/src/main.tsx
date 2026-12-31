@@ -23,6 +23,7 @@ import './styles/components-feedback.css';
 import './styles/components-content.css';
 import './styles/components-responsive.css';
 import './styles/charts.css';
+import './styles/print.css';
 
 function App() {
   return (
