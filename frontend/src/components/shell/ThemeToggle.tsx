@@ -3,7 +3,7 @@ import { IconSwap } from '../ui/Icon';
 
 export function ThemeToggle() {
   const { theme, toggle } = useTheme();
-  const next = theme === 'light' ? 'Scura' : 'Chiara';
+  const next = theme === 'light' ? 'Scuro' : 'Chiaro';
   const label = `Passa al tema ${next}`;
 
   return (

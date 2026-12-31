@@ -265,7 +265,7 @@ samp {
   line-height: var(--lh-normal);
 }
 
-/* Stampa: forza il tema Chiara e nasconde l'interfaccia dell'app */
+/* Stampa: forza il tema Chiaro e nasconde l'interfaccia dell'app */
 
 @media print {
   html,

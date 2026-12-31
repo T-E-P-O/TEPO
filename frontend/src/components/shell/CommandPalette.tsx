@@ -71,7 +71,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
       },
       {
         id: 'action-theme',
-        label: theme === 'light' ? 'Passa al tema Scura' : 'Passa al tema Chiara',
+        label: theme === 'light' ? 'Passa al tema Scuro' : 'Passa al tema Chiaro',
         hint: 'Cambia materiale, non layout',
         group: 'Azioni',
         icon: theme === 'light' ? 'moon' : 'sun',

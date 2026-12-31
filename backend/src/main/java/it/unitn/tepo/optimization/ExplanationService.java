@@ -66,7 +66,7 @@ public class ExplanationService {
         // 1) Esclusione esplicita: il vincolo stesso nomina l'opzione
         if (explicitExclusions.contains(c.id())) {
             return new Explanation(c.id(), "ESCLUSO_ESPLICITO",
-                    "L'opzione è esclusa da un vincolo EscludeConstraint esplicito dello scenario.");
+                    "Escluso da te nello scenario. Per farlo rientrare, rimuovi la forzatura di esclusione.");
         }
 
         // 2) Incompatibilità con un selezionato
@@ -74,7 +74,7 @@ public class ExplanationService {
         for (String other : incomp) {
             if (selected.contains(other)) {
                 return new Explanation(c.id(), "ESCLUSO_INCOMPATIBILITA",
-                        "L'aggiunta viola l'incompatibilità con " + other + " già selezionato.");
+                        "Non può convivere con " + other + ", già selezionato, secondo un vincolo fornito da chi conosce gli edifici. Cambierebbe solo rimuovendo quel vincolo o forzando l'esclusione dell'altro.");
             }
         }
 
@@ -82,13 +82,13 @@ public class ExplanationService {
         String required = prerequisites.get(c.id());
         if (required != null && !selected.contains(required)) {
             return new Explanation(c.id(), "ESCLUSO_PREREQUISITO",
-                    "L'aggiunta richiede anche " + required + "; occorre ricalcolare il portafoglio.");
+                    "Richiede anche " + required + ", che non è nel portafoglio, secondo un vincolo fornito da chi conosce gli edifici. A parità di budget e obiettivo il risultato non cambia: servirebbe più budget o forzare l'inclusione di entrambi.");
         }
 
         // 4) Budget totale insufficiente per l'opzione da sola
         if (c.investmentCostCents() > totalBudget) {
             return new Explanation(c.id(), "ESCLUSO_BUDGET_TOTALE",
-                    "Questa opzione da sola supera il budget dello scenario.");
+                    "Da solo costa più dell'intero budget: può entrare solo aumentando il budget.");
         }
 
         // 5) Limite massimo raggiunto, solo con MaxNumberConstraint già saturo.
@@ -97,21 +97,19 @@ public class ExplanationService {
             long selectedInScope = max.optionIds().stream().filter(selected::contains).count();
             if (selectedInScope >= max.maxNumber()) {
                 return new Explanation(c.id(), "ESCLUSO_MAX_NUMBER",
-                        "Aggiungere questa opzione supererebbe il limite di "
-                                + max.maxNumber() + " interventi del vincolo MaxNumber; "
-                                + "il limite risulta già raggiunto nel portafoglio corrente.");
+                        "Il limite massimo di " + max.maxNumber() + " interventi scelto nello scenario è già raggiunto: cambierebbe alzando o rimuovendo quel limite.");
             }
         }
 
         // 6) Budget residuo insufficiente per l'aggiunta singola
         if (c.investmentCostCents() > budgetResidual) {
             return new Explanation(c.id(), "ESCLUSO_BUDGET_RESIDUO",
-                    "Non può essere aggiunta a questo piano senza modificare altre selezioni.");
+                    "Non entra nel budget rimasto: cambierebbe con più budget o escludendo altri interventi.");
         }
 
         // 7) Nessuna barriera locale dimostrabile
         return new Explanation(c.id(), "ESCLUSO_NON_OTTIMALE",
-                "Non selezionata nella soluzione ottima; causa specifica non determinata dal solo risultato corrente.");
+                "Con questo budget e questo obiettivo, altri interventi rendono di più. A parità di input il risultato è lo stesso: cambierebbe variando budget, obiettivo o forzature.");
     }
 
     private Explanation explainSelected(CandidateOption c,
@@ -127,10 +125,9 @@ public class ExplanationService {
 
         if (enablesSelectedOption && zeroBenefit) {
             return new Explanation(c.id(), "SELEZIONATO_PREREQUISITO",
-                    "Selezionato come prerequisito per un altro intervento selezionato; "
-                            + "non contribuisce direttamente all'obiettivo.");
+                    "Incluso perché un altro intervento selezionato lo richiede; da solo non contribuisce all'obiettivo.");
         }
         return new Explanation(c.id(), "SELEZIONATO",
-                "Selezionato perché contribuisce all'obiettivo scelto e rispetta budget e vincoli dello scenario.");
+                "Selezionato perché contribuisce all'obiettivo scelto entro il budget.");
     }
 }

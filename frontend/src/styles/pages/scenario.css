@@ -13,61 +13,6 @@
   gap: var(--space-3);
 }
 
-/* Vincoli applicati (sola lettura) */
-
-.scenario-constraints {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  margin-bottom: var(--space-4);
-}
-
-.scenario-constraint-block {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
-}
-
-.scenario-constraint-heading {
-  font-family: var(--font-display);
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  letter-spacing: var(--tracking-wide);
-  text-transform: uppercase;
-  color: var(--text-primary);
-}
-
-.scenario-constraint-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin: var(--space-1) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.scenario-constraint {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2);
-  background: var(--surface-sunken);
-  border: 1px dashed var(--rule-strong);
-}
-
-.scenario-constraint .chip {
-  max-width: 100%;
-  white-space: normal;
-  text-align: left;
-}
-
-.scenario-constraint__join {
-  font-family: var(--font-num);
-  color: var(--accent-ink);
-}
-
 /* Elenco candidati */
 
 .scenario-ledger {

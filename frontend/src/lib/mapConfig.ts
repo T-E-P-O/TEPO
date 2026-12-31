@@ -50,8 +50,8 @@ export const STATE_PATH: Record<
 export const CARTO_KEY = (import.meta as unknown as { env?: Record<string, string> }).env
   ?.VITE_CARTO_API_KEY;
 
-// Tile: OpenStreetMap standard per il tema Chiara (dettagliato su Trento)
-// e OpenStreetMap Dark (o CartoDB se fornita API key) per il tema Scura.
+// Tile: OpenStreetMap standard per il tema Chiaro (dettagliato su Trento)
+// e OpenStreetMap Dark (o CartoDB se fornita API key) per il tema Scuro.
 export const TILES: Record<
   Theme,
   { url: string; attribution: string; label: string; className?: string }
