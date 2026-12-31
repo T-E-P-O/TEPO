@@ -29,7 +29,7 @@ class AiControllerTest {
         when(service.effective()).thenReturn(config());
         when(service.masterKeyConfigured()).thenReturn(true);
         when(service.savedConfigs()).thenReturn(java.util.List.of(
-                new AiConfigService.SavedConfig("openrouter",
+                new AiConfigService.SavedConfig(1L, "openrouter", "Principale",
                         "https://openrouter.ai/api/v1", "openai/gpt-4o-mini",
                         true, "1234", true, true, java.time.Instant.now())));
         AiController controller = new AiController(
@@ -43,6 +43,8 @@ class AiControllerTest {
         assertTrue(json.contains("\"configSource\":\"db\""));
         assertTrue(json.contains("\"savedConfigs\""));
         assertTrue(json.contains("\"active\":true"));
+        assertTrue(json.contains("\"label\":\"Principale\""));
+        assertTrue(json.contains("\"id\":1"));
     }
 
     @Test
@@ -68,7 +70,7 @@ class AiControllerTest {
         AiAdminController admin = new AiAdminController(service, failing, statusController);
 
         AiAdminController.AiTestResponse result = admin.test(
-                new AiAdminController.AiConfigRequest("openrouter",
+                new AiAdminController.AiConfigRequest(null, "openrouter", "Principale",
                         "https://openrouter.ai/api/v1", "openai/gpt-4o-mini", FAKE_KEY, true, true));
         assertFalse(result.ok());
         assertEquals("provider_error", result.kind());

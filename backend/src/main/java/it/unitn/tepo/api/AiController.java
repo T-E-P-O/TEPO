@@ -76,7 +76,8 @@ public class AiController {
                 config.keyLast4(), config.source(), config.aggregateOnly(),
                 configService.masterKeyConfigured(), adminWriteEnabled,
                 configService.savedConfigs().stream()
-                        .map(c -> new AiSavedConfigResponse(c.provider(), c.endpoint(),
+                        .map(c -> new AiSavedConfigResponse(c.id(), c.provider(), c.label(),
+                                c.endpoint(),
                                 c.model(), c.keyConfigured(), c.keyLast4(),
                                 c.aggregateOnly(), c.active()))
                         .toList());
@@ -100,7 +101,9 @@ public class AiController {
     ) {}
 
     public record AiSavedConfigResponse(
+            Long id,
             String provider,
+            String label,
             String endpoint,
             String model,
             boolean keyConfigured,

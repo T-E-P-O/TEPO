@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Badge, Field, Notice, PageHeader, Panel, Spinner } from '../components/ui/primitives';
 import { useToast } from '../components/ui/Toast';
 import { Icon } from '../components/ui/Icon';
@@ -31,6 +31,10 @@ export default function AiSettingsPage() {
   const [status, setStatus] = useState<AiStatus | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
   const [provider, setProvider] = useState('openrouter');
+  // null = nuova configurazione; altrimenti id di quella in modifica.
+  // Più configurazioni possono avere lo stesso provider (chiavi diverse).
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [label, setLabel] = useState('');
   const [endpoint, setEndpoint] = useState(aiProvider('openrouter').endpoint);
   const [model, setModel] = useState('');
   const [apiKey, setApiKey] = useState('');
@@ -46,6 +50,19 @@ export default function AiSettingsPage() {
   const [pendingRemove, setPendingRemove] = useState<AiSavedConfig | null>(null);
   const [showKey, setShowKey] = useState(false);
   const [showToken, setShowToken] = useState(false);
+  const tokenInputRef = useRef<HTMLInputElement>(null);
+  const labelInputRef = useRef<HTMLInputElement>(null);
+
+  // Le azioni protette non sono mai pulsanti morti: senza token restano
+  // cliccabili, portano il focus sul campo token (sopra l'elenco) e
+  // spiegano cosa manca.
+  const requireToken = (action: string): boolean => {
+    if (adminToken.trim().length > 0) return true;
+    setError(`Inserisci il token amministratore qui sopra per ${action}.`);
+    tokenInputRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+    tokenInputRef.current?.focus({ preventScroll: true });
+    return false;
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -53,7 +70,10 @@ export default function AiSettingsPage() {
       .then((next) => {
         if (cancelled) return;
         setStatus(next);
-        if (next.provider) {
+        const active = next.savedConfigs?.find((config) => config.active);
+        if (active) {
+          loadConfigIntoForm(active);
+        } else if (next.provider) {
           loadIntoForm(next.provider, next.endpoint, next.model, next.aggregateOnly);
         }
       })
@@ -69,7 +89,6 @@ export default function AiSettingsPage() {
   const endpointEditable = provider === 'custom' || provider === 'ollama';
   const readOnly = status !== null && !status.adminWriteEnabled;
   const busy = saving || testing;
-  const canSubmit = !busy && !readOnly && model.trim().length > 0 && adminToken.trim().length > 0;
 
   const loadIntoForm = (
     nextProvider: string,
@@ -89,26 +108,67 @@ export default function AiSettingsPage() {
     setTestResult(null);
   };
 
+  // Scegliere un provider prepara una NUOVA configurazione: quelle già
+  // salvate (anche dello stesso provider) non vengono sovrascritte.
+  // Per modificarne una si usa "Modifica" nell'elenco.
   const chooseProvider = (id: string) => {
-    const saved = status?.savedConfigs?.find((config) => config.provider === id);
-    if (saved) {
-      loadIntoForm(saved.provider, saved.endpoint, saved.model, saved.aggregateOnly);
-    } else {
-      setProvider(id);
-      setEndpoint(aiProvider(id).endpoint);
-      setModel('');
-      setCustomModel(false);
-      setTestResult(null);
-    }
+    setEditingId(null);
+    setLabel('');
+    setProvider(id);
+    setEndpoint(aiProvider(id).endpoint);
+    setModel('');
+    setCustomModel(false);
+    setApiKey('');
+    setRemoveKey(false);
+    setTestResult(null);
   };
 
-  const savedForProvider = status?.savedConfigs?.find(
-    (config) => config.provider === provider
+  const loadConfigIntoForm = (config: AiSavedConfig) => {
+    setEditingId(config.id);
+    setLabel(config.label);
+    loadIntoForm(config.provider, config.endpoint, config.model, config.aggregateOnly);
+  };
+
+  // "Modifica" dall'elenco: carica la configurazione nel modulo qui sotto
+  // e ci porta sopra con focus sull'etichetta. Senza scorrimento il clic
+  // sembrava morto: il modulo è fuori schermo e nulla cambiava in vista
+  // (per la configurazione attiva, già caricata, non cambiava proprio nulla).
+  // Non richiede token: è una lettura; il token serve per salvare.
+  const editConfig = (config: AiSavedConfig) => {
+    loadConfigIntoForm(config);
+    setError(null);
+    document.getElementById('ai-config-form')?.scrollIntoView?.({
+      behavior: 'smooth',
+      block: 'start'
+    });
+    labelInputRef.current?.focus({ preventScroll: true });
+    toast.push({
+      kind: 'ok',
+      title: `Modifica «${config.label}»`,
+      text: config.keyConfigured
+        ? `Modulo caricato qui sotto. Chiave salvata ••••${config.keyLast4 ?? ''}: lasciala vuota per non cambiarla.`
+        : 'Modulo caricato qui sotto.'
+    });
+  };
+
+  const startNewConfig = () => {
+    setEditingId(null);
+    setLabel('');
+    setApiKey('');
+    setRemoveKey(false);
+    setTestResult(null);
+    setError(null);
+  };
+
+  const editingConfig = status?.savedConfigs?.find(
+    (config) => config.id === editingId
   );
 
   const payload = (): AiConfigPayload => {
     const body: AiConfigPayload = {
+      ...(editingId !== null ? { id: editingId } : {}),
       provider,
+      label: label.trim(),
       endpoint: endpoint.trim(),
       model: model.trim(),
       aggregateOnly,
@@ -120,7 +180,12 @@ export default function AiSettingsPage() {
   };
 
   const handleSave = async () => {
-    if (!canSubmit) return;
+    if (busy || readOnly) return;
+    if (!requireToken('salvare la configurazione')) return;
+    if (model.trim().length === 0) {
+      setError('Scegli un modello prima di salvare.');
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -128,6 +193,18 @@ export default function AiSettingsPage() {
       setStatus(next);
       setApiKey('');
       setRemoveKey(false);
+      // Il modulo resta sulla configurazione appena salvata: un secondo
+      // salvataggio la modifica invece di crearne una duplicata.
+      const saved = next.savedConfigs?.find(
+        (config) =>
+          config.provider === provider &&
+          config.model === model.trim() &&
+          (label.trim() === '' || config.label === label.trim())
+      );
+      if (saved) {
+        setEditingId(saved.id);
+        setLabel(saved.label);
+      }
       toast.push({
         kind: 'ok',
         title: 'Impostazioni AI salvate',
@@ -145,7 +222,12 @@ export default function AiSettingsPage() {
   };
 
   const handleTest = async () => {
-    if (!canSubmit) return;
+    if (busy || readOnly) return;
+    if (!requireToken('verificare la connessione')) return;
+    if (model.trim().length === 0) {
+      setError('Scegli un modello prima di verificare la connessione.');
+      return;
+    }
     setTesting(true);
     setError(null);
     setTestResult(null);
@@ -160,20 +242,21 @@ export default function AiSettingsPage() {
   };
 
   const handleActivate = async (config: AiSavedConfig) => {
-    if (!adminToken.trim() || busy || readOnly) return;
+    if (busy || readOnly) return;
+    if (!requireToken(`attivare «${config.label}»`)) return;
     setSaving(true);
     setError(null);
     try {
-      const next = await activateAiConfig(config.provider, adminToken);
+      const next = await activateAiConfig(config.id, adminToken);
       setStatus(next);
-      loadIntoForm(config.provider, config.endpoint, config.model, config.aggregateOnly);
+      loadConfigIntoForm(config);
       toast.push({
         kind: 'ok',
-        title: 'Provider attivo aggiornato',
+        title: 'Configurazione attiva aggiornata',
         text:
           next.configSource === 'env'
             ? 'La configurazione da ambiente ha precedenza e resta attiva.'
-            : `${aiProvider(config.provider).label} è ora il provider attivo.`
+            : `«${config.label}» (${aiProvider(config.provider).label}) è ora la configurazione attiva.`
       });
     } catch (cause) {
       setError(errorMessage(cause, 'Attivazione non riuscita.'));
@@ -189,14 +272,15 @@ export default function AiSettingsPage() {
     setSaving(true);
     setError(null);
     try {
-      const next = await removeAiConfig(config.provider, adminToken);
+      const next = await removeAiConfig(config.id, adminToken);
       setStatus(next);
+      if (editingId === config.id) startNewConfig();
       toast.push({
         kind: 'ok',
         title: 'Configurazione rimossa',
         text: config.active
-          ? 'Era il provider attivo: l\'assistente usa ora le regole locali.'
-          : `Configurazione ${aiProvider(config.provider).label} rimossa.`
+          ? 'Era la configurazione attiva: l\'assistente usa ora le regole locali.'
+          : `Configurazione «${config.label}» rimossa; le altre restano salvate.`
       });
     } catch (cause) {
       setError(errorMessage(cause, 'Rimozione non riuscita.'));
@@ -210,7 +294,7 @@ export default function AiSettingsPage() {
       <PageHeader
         eyebrow="Sezione 10 · Amministrazione"
         title="Impostazioni AI"
-        subtitle="Più provider salvati, uno attivo alla volta. Le chiavi restano sul server, cifrate, e non vengono mai mostrate. Senza provider attivo l'assistente usa le regole locali."
+        subtitle="Più configurazioni salvate, anche con chiavi diverse dello stesso provider, una attiva alla volta. Le chiavi restano sul server, cifrate, e non vengono mai mostrate. Senza configurazione attiva l'assistente usa le regole locali."
         actions={
           <Badge tone={status?.llmConfigured ? 'info' : 'neutral'} dot>
             {statusError
@@ -313,20 +397,58 @@ export default function AiSettingsPage() {
       </Panel>
 
       <Panel
-        title="Provider salvati"
+        title="Configurazioni salvate"
         index="02"
-        subtitle="Una configurazione per provider, una sola attiva. Attiva o rimuovi con una azione: serve il token amministratore qui sotto."
+        subtitle="Anche più chiavi dello stesso provider, distinguibili per etichetta, modello e ultime 4 cifre. Una sola attiva: per attivare o rimuovere serve il token amministratore qui sotto, sopra l'elenco."
       >
+        <div className="ai-settings__form ai-settings__token">
+          <Field
+            label="Token amministratore"
+            htmlFor="ai-admin-token"
+            help="Richiesto per attivare, rimuovere, salvare e verificare: sta sopra l'elenco così il motivo è visibile accanto alle azioni. Resta solo in memoria di questa pagina: non viene salvato nel browser."
+          >
+            <span className="ai-settings__secret">
+            <input
+              ref={tokenInputRef}
+              id="ai-admin-token"
+              className="input"
+              type={showToken ? 'text' : 'password'}
+              value={adminToken}
+              disabled={busy || readOnly}
+              autoComplete="off"
+              placeholder="Token amministratore"
+              onChange={(event) => setAdminToken(event.target.value)}
+            />
+            <button
+              type="button"
+              className="ai-settings__reveal"
+              aria-label={showToken ? 'Nascondi token amministratore' : 'Mostra token amministratore'}
+              aria-pressed={showToken}
+              disabled={busy || readOnly}
+              onClick={() => setShowToken((value) => !value)}
+            >
+              <Icon name={showToken ? 'eye-off' : 'eye'} size={15} />
+            </button>
+            </span>
+          </Field>
+
+        </div>
+        {status?.savedConfigs && status.savedConfigs.length > 0 && adminToken.trim().length === 0 && !readOnly && (
+          <p className="hint" id="ai-token-hint">
+            Attiva e Rimuovi richiedono il token amministratore: inseriscilo nel campo
+            qui sopra, oppure premi un pulsante per andarci direttamente.
+          </p>
+        )}
         {status?.savedConfigs && status.savedConfigs.length > 0 ? (
           <ul className="ai-settings__saved">
             {status.savedConfigs.map((config) => (
-              <li key={config.provider} className="ai-settings__saved-item">
+              <li key={config.id} className="ai-settings__saved-item">
                 <div>
-                  <strong>{aiProvider(config.provider).label}</strong>
-                  {config.active && <Badge tone="info" dot>Attivo</Badge>}
+                  <strong>{config.label}</strong>
+                  {config.active && <Badge tone="info" dot>Attiva</Badge>}
                   <span className="hint">
                     {' '}
-                    {config.model} · chiave{' '}
+                    {aiProvider(config.provider).label} · {config.model} · chiave{' '}
                     {config.keyConfigured
                       ? `configurata${config.keyLast4 ? ` (••••${config.keyLast4})` : ''}`
                       : 'non configurata'}
@@ -336,15 +458,8 @@ export default function AiSettingsPage() {
                   <button
                     type="button"
                     className="btn btn--secondary btn--sm"
-                    disabled={busy || readOnly}
-                    onClick={() =>
-                      loadIntoForm(
-                        config.provider,
-                        config.endpoint,
-                        config.model,
-                        config.aggregateOnly
-                      )
-                    }
+                    disabled={busy}
+                    onClick={() => editConfig(config)}
                   >
                     Modifica
                   </button>
@@ -352,7 +467,10 @@ export default function AiSettingsPage() {
                     <button
                       type="button"
                       className="btn btn--primary btn--sm"
-                      disabled={busy || readOnly || adminToken.trim().length === 0}
+                      disabled={busy || readOnly}
+                      aria-describedby={
+                        adminToken.trim().length === 0 ? 'ai-token-hint' : undefined
+                      }
                       onClick={() => handleActivate(config)}
                     >
                       Attiva
@@ -361,8 +479,15 @@ export default function AiSettingsPage() {
                   <button
                     type="button"
                     className="btn btn--danger btn--sm"
-                    disabled={busy || readOnly || adminToken.trim().length === 0}
-                    onClick={() => setPendingRemove(config)}
+                    disabled={busy || readOnly}
+                    aria-describedby={
+                      adminToken.trim().length === 0 ? 'ai-token-hint' : undefined
+                    }
+                    onClick={() => {
+                      if (requireToken(`rimuovere «${config.label}»`)) {
+                        setPendingRemove(config);
+                      }
+                    }}
                   >
                     Rimuovi
                   </button>
@@ -375,15 +500,13 @@ export default function AiSettingsPage() {
             Nessuna configurazione salvata: compila il modulo qui sotto per aggiungerne una.
           </p>
         )}
-        {status?.savedConfigs && status.savedConfigs.length > 0 && adminToken.trim().length === 0 && (
-          <p className="hint">Inserisci il token amministratore nel modulo per attivare o rimuovere.</p>
-        )}
       </Panel>
 
       <Panel
-        title="Configurazione provider"
+        id="ai-config-form"
+        title={editingConfig ? `Modifica «${editingConfig.label}»` : 'Nuova configurazione'}
         index="03"
-        subtitle="Le proposte AI richiedono sempre approvazione umana; il solver resta l'autorità sul risultato."
+        subtitle="Le proposte AI richiedono sempre approvazione umana; il solver resta l'autorità sul risultato. Aggiungere un'altra chiave dello stesso provider non sovrascrive quelle salvate: viene rifiutata solo una chiave identica a una già presente."
       >
         <div className="ai-settings__form">
           <Field label="Provider" htmlFor="ai-provider">
@@ -400,6 +523,25 @@ export default function AiSettingsPage() {
                 </option>
               ))}
             </select>
+          </Field>
+
+          <Field
+            label="Etichetta"
+            htmlFor="ai-label"
+            help="Nome libero per distinguere più chiavi dello stesso provider, ad esempio «Principale» e «Riserva». Vuota: viene generata da provider e ultime 4 cifre."
+          >
+            <input
+              ref={labelInputRef}
+              id="ai-label"
+              className="input"
+              type="text"
+              value={label}
+              maxLength={80}
+              disabled={busy || readOnly}
+              autoComplete="off"
+              placeholder="Ad esempio: Principale"
+              onChange={(event) => setLabel(event.target.value)}
+            />
           </Field>
 
           <Field
@@ -478,9 +620,9 @@ export default function AiSettingsPage() {
             label="Chiave API"
             htmlFor="ai-api-key"
             help={
-              savedForProvider?.keyConfigured
-                ? `Chiave già salvata per ${preset.label} (••••${savedForProvider.keyLast4 ?? ''}): lascia vuoto per non modificarla. Non viene mai mostrata né salvata nel browser.`
-                : 'Campo write-only: viaggia solo verso il server e viene salvata cifrata. Mai nel browser.'
+              editingConfig?.keyConfigured
+                ? `Chiave già salvata per «${editingConfig.label}» (••••${editingConfig.keyLast4 ?? ''}): lascia vuoto per non modificarla. Non viene mai mostrata né salvata nel browser.`
+                : 'Campo write-only: viaggia solo verso il server e viene salvata cifrata. Mai nel browser. Una chiave diversa da quelle già salvate si aggiunge senza sovrascriverle.'
             }
           >
             <span className="ai-settings__secret">
@@ -513,7 +655,7 @@ export default function AiSettingsPage() {
               </a>
             </p>
           )}
-          {savedForProvider?.keyConfigured && (
+          {editingConfig?.keyConfigured && (
             <label className="ai-settings__check">
               <input
                 type="checkbox"
@@ -521,7 +663,7 @@ export default function AiSettingsPage() {
                 disabled={busy || readOnly}
                 onChange={(event) => setRemoveKey(event.target.checked)}
               />
-              Rimuovi la chiave salvata al salvataggio
+              Rimuovi la chiave di questa configurazione al salvataggio
             </label>
           )}
 
@@ -532,7 +674,7 @@ export default function AiSettingsPage() {
               disabled={busy || readOnly}
               onChange={(event) => setActivateOnSave(event.target.checked)}
             />
-            Rendi questo il provider attivo dopo il salvataggio
+            Rendi questa la configurazione attiva dopo il salvataggio
           </label>
 
           <label className="ai-settings__check">
@@ -556,56 +698,41 @@ export default function AiSettingsPage() {
               : 'Con un provider cloud i dati mascherati e il testo libero dell\'operatore vanno al provider selezionato.'}
           </p>
 
-          <Field
-            label="Token amministratore"
-            htmlFor="ai-admin-token"
-            help="Richiesto per salvare e verificare. Resta solo in memoria di questa pagina: non viene salvato nel browser."
-          >
-            <span className="ai-settings__secret">
-            <input
-              id="ai-admin-token"
-              className="input"
-              type={showToken ? 'text' : 'password'}
-              value={adminToken}
-              disabled={busy || readOnly}
-              autoComplete="off"
-              placeholder="Token amministratore"
-              onChange={(event) => setAdminToken(event.target.value)}
-            />
-            <button
-              type="button"
-              className="ai-settings__reveal"
-              aria-label={showToken ? 'Nascondi token amministratore' : 'Mostra token amministratore'}
-              aria-pressed={showToken}
-              disabled={busy || readOnly}
-              onClick={() => setShowToken((value) => !value)}
-            >
-              <Icon name={showToken ? 'eye-off' : 'eye'} size={15} />
-            </button>
-            </span>
-          </Field>
-
           <div className="ai-settings__actions">
             <button
               type="button"
               className="btn btn--primary"
               onClick={handleSave}
-              disabled={!canSubmit}
+              disabled={busy || readOnly}
             >
               {saving ? <Spinner label="Salvataggio in corso" /> : 'Salva impostazioni'}
             </button>
+            {editingConfig && (
+              <button
+                type="button"
+                className="btn btn--secondary"
+                onClick={startNewConfig}
+                disabled={busy || readOnly}
+              >
+                Nuova configurazione
+              </button>
+            )}
             <button
               type="button"
               className="btn btn--secondary"
               onClick={handleTest}
-              disabled={!canSubmit}
+              disabled={busy || readOnly}
             >
               {testing ? <Spinner label="Verifica in corso" /> : 'Verifica connessione'}
             </button>
             <span className="hint">
               {readOnly
                 ? 'Sola lettura finché il token amministratore non è configurato sul server.'
-                : 'Servono modello e token amministratore; la verifica non salva nulla.'}
+                : adminToken.trim().length === 0
+                  ? 'Manca il token amministratore (campo sopra l\'elenco): premi Salva per andarci direttamente. La verifica non salva nulla.'
+                  : model.trim().length === 0
+                    ? 'Scegli un modello per salvare o verificare; la verifica non salva nulla.'
+                    : 'La verifica non salva nulla.'}
             </span>
           </div>
         </div>
@@ -613,16 +740,18 @@ export default function AiSettingsPage() {
 
       {pendingRemove && (
         <ConfirmDialog
-          title={`Rimuovere la configurazione ${aiProvider(pendingRemove.provider).label}?`}
+          title={`Rimuovere la configurazione «${pendingRemove.label}»?`}
           confirmLabel="Rimuovi configurazione"
           onConfirm={handleRemove}
           onCancel={() => setPendingRemove(null)}
         >
           <p>
-            Modello {pendingRemove.model} e chiave salvata verranno eliminati dal server.
+            {aiProvider(pendingRemove.provider).label}, modello {pendingRemove.model}
+            {pendingRemove.keyLast4 ? `, chiave ••••${pendingRemove.keyLast4}` : ''}: verrà
+            eliminata solo questa configurazione.
             {pendingRemove.active
-              ? ' È il provider attivo: l\'assistente passerà alle regole locali.'
-              : ' Le altre configurazioni non vengono toccate.'}
+              ? ' È quella attiva: l\'assistente passerà alle regole locali.'
+              : ' Le altre configurazioni, anche dello stesso provider, non vengono toccate.'}
           </p>
         </ConfirmDialog>
       )}
