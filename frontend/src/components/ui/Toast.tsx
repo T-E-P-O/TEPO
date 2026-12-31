@@ -8,6 +8,8 @@ import {
   useState
 } from 'react';
 import type { ReactNode } from 'react';
+import { Icon } from './Icon';
+import type { IconName } from './Icon';
 
 export type ToastKind = 'info' | 'ok' | 'warn' | 'crit';
 
@@ -37,6 +39,13 @@ export function useToast(): ToastContextValue {
 }
 
 const AUTO_DISMISS_MS = 4800;
+
+const TOAST_ICONS: Record<ToastKind, IconName> = {
+  info: 'info',
+  ok: 'check',
+  warn: 'alert',
+  crit: 'error'
+};
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([]);
@@ -77,6 +86,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             className={`toast ${item.kind && item.kind !== 'info' ? `toast--${item.kind}` : ''}`}
             role={item.kind === 'crit' ? 'alert' : 'status'}
           >
+            <span className="toast__icon" aria-hidden="true">
+              <Icon name={TOAST_ICONS[item.kind ?? 'info']} size={16} />
+            </span>
             <div className="toast__body">
               <p className="toast__title">{item.title}</p>
               {item.text && <p className="toast__text">{item.text}</p>}
@@ -99,7 +111,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               onClick={() => dismiss(item.id)}
               aria-label="Chiudi notifica"
             >
-              ×
+              <Icon name="close" size={14} />
             </button>
           </div>
         ))}

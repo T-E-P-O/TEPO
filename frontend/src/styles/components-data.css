@@ -232,8 +232,7 @@
 }
 
 .table__sort-icon {
-  font-family: var(--font-num);
-  font-size: 9px;
+  flex-shrink: 0;
   color: var(--accent-ink);
 }
 

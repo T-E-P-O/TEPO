@@ -40,8 +40,7 @@
   }
 
   .rail__num {
-    width: auto;
-    font-size: 12px;
+    display: none;
   }
 
   .readout--optional {
@@ -121,7 +120,7 @@
   }
 
   .rail__num {
-    font-size: 9px;
+    display: none;
   }
 
   .band {
