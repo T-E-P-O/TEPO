@@ -60,6 +60,18 @@ public class ScenarioController {
             constraints.add(new ScenarioConstraint.MaxNumberConstraint(
                     request.maxNumber(), request.maxNumberOptionIds()));
         }
+        // RF-07: include/exclude solo tra i candidati (validati poi contro il catalogo nel servizio).
+        Set<String> candidates = new HashSet<>(request.candidateOptionIds());
+        Set<String> included = validatedIds(request.includeOptionIds(), "includeOptionIds", candidates);
+        Set<String> excluded = validatedIds(request.excludeOptionIds(), "excludeOptionIds", candidates);
+        for (String optionId : included) {
+            if (excluded.contains(optionId)) {
+                throw new IllegalArgumentException(
+                        "includeOptionIds ed excludeOptionIds non possono contenere lo stesso intervento: " + optionId);
+            }
+        }
+        included.forEach(optionId -> constraints.add(new ScenarioConstraint.IncludeConstraint(optionId)));
+        excluded.forEach(optionId -> constraints.add(new ScenarioConstraint.ExcludeConstraint(optionId)));
 
         OptimizationResult result = optimizationService.optimize(
                 id,
@@ -69,6 +81,21 @@ public class ScenarioController {
                 new HashSet<>(request.candidateOptionIds())
         );
         return ResponseEntity.ok(result);
+    }
+
+    private static Set<String> validatedIds(List<String> ids, String field, Set<String> candidates) {
+        Set<String> result = new LinkedHashSet<>();
+        if (ids == null) return result;
+        for (String id : ids) {
+            if (id == null || id.isBlank()) {
+                throw new IllegalArgumentException(field + ": ogni identificativo deve essere valido");
+            }
+            if (!candidates.contains(id)) {
+                throw new IllegalArgumentException(field + ": intervento non tra i candidati: " + id);
+            }
+            result.add(id);
+        }
+        return result;
     }
 
     private static String pairFirst(List<String> pair, String field) {
@@ -93,6 +120,8 @@ public class ScenarioController {
             List<List<String>> incompatibilities,
             List<List<String>> prerequisites,
             Integer maxNumber,
-            List<String> maxNumberOptionIds
+            List<String> maxNumberOptionIds,
+            List<String> includeOptionIds,
+            List<String> excludeOptionIds
     ) {}
 }

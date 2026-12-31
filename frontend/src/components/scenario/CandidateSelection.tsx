@@ -27,6 +27,9 @@ type CandidateSelectionProps = {
   filtered: InterventionOption[];
   optionsCount: number;
   selected: Set<string>;
+  included: Set<string>;
+  excluded: Set<string>;
+  onConstraintChange: (id: string, value: '' | 'include' | 'exclude') => void;
   query: string;
   objective: Objective;
   aiExcludedIds: string[];
@@ -44,6 +47,9 @@ export default function CandidateSelection({
   filtered,
   optionsCount,
   selected,
+  included,
+  excluded,
+  onConstraintChange,
   query,
   objective,
   aiExcludedIds,
@@ -175,6 +181,7 @@ export default function CandidateSelection({
                       <th scope="col" className="num">
                         Costo
                       </th>
+                      <th scope="col">Vincolo</th>
                       <th scope="col" className="num">
                         Beneficio
                         <span className="scenario-th-unit">{objectiveUnit(objective)}</span>
@@ -210,6 +217,20 @@ export default function CandidateSelection({
                             )}
                           </td>
                           <td className="mono">{option.id}</td>
+                          <td>
+                            <select
+                              className="select scenario-constraint-select"
+                              aria-label={`Vincolo per ${option.name}`}
+                              value={included.has(option.id) ? 'include' : excluded.has(option.id) ? 'exclude' : ''}
+                              onChange={(event) =>
+                                onConstraintChange(option.id, event.target.value as '' | 'include' | 'exclude')
+                              }
+                            >
+                              <option value="">Nessuno</option>
+                              <option value="include">Includi sempre</option>
+                              <option value="exclude">Escludi sempre</option>
+                            </select>
+                          </td>
                           <td className="num">{formatEur(option.investmentCostCents)}</td>
                           <td className="num">{benefitValue(option, objective)}</td>
                         </tr>
