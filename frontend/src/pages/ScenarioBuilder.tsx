@@ -33,8 +33,6 @@ import {
 import { Icon } from '../components/ui/Icon';
 import AiAssistantPanel from '../components/AiAssistantPanel';
 import CandidateSelection from '../components/scenario/CandidateSelection';
-import { DEMO_INCOMPATIBILITIES, DEMO_PREREQUISITES } from '../lib/demoConstraints';
-import ConstraintsPanel from '../components/scenario/ConstraintsPanel';
 import '../styles/pages/scenario.css';
 
 const SCENARIO_ID = 'SCN-DEMO';
@@ -291,8 +289,8 @@ export default function ScenarioBuilder() {
         budgetCents,
         objective,
         candidateOptionIds: Array.from(selected),
-        incompatibilities: DEMO_INCOMPATIBILITIES,
-        prerequisites: DEMO_PREREQUISITES,
+        incompatibilities: [],
+        prerequisites: [],
         maxNumber: maxNumber === '' ? null : Number(maxNumber),
         maxNumberOptionIds: maxNumber === '' ? [] : Array.from(selected),
         includeOptionIds: Array.from(included).filter((id) => selected.has(id)),
@@ -339,12 +337,12 @@ export default function ScenarioBuilder() {
       />
 
       <div className="grid grid--wide-right scenario-workbench">
-        {/* Colonna sinistra: parametri, vincoli, nota AI */}
+        {/* Colonna sinistra: parametri, nota AI */}
         <div className="stack scenario-left">
           <Panel
             title="Parametri dello scenario"
             index="01"
-            subtitle="Definiscono il problema inviato al solver. I vincoli demo restano fissi."
+            subtitle="Definiscono il problema inviato al solver. Nessun vincolo inventato: contano solo budget, obiettivo e le tue forzature."
           >
             <div className="form-grid">
               <Field
@@ -431,11 +429,6 @@ export default function ScenarioBuilder() {
             </div>
           </Panel>
 
-          <ConstraintsPanel
-            incompatibilities={DEMO_INCOMPATIBILITIES}
-            prerequisites={DEMO_PREREQUISITES}
-            optionsById={optionsById}
-          />
 
           <AiAssistantPanel
             allOptionIds={options.map((option) => option.id)}
