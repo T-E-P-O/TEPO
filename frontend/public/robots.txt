@@ -1,0 +1,12 @@
+# TEPO — demo pubblica su dati sintetici (nessun dato reale del Comune di Trento).
+# Decisione #69, opzione A: la demo non va indicizzata come prodotto reale.
+# Il divieto sta nel meta robots "noindex, follow" di index.html, quindi qui
+# l'accesso resta aperto: un "Disallow: /" impedirebbe ai crawler di leggere
+# quel meta. Nessun blocco per i crawler leciti, inclusi quelli AI.
+# Nessuna sitemap: l'unica pagina servita da questo host e' la demo noindex,
+# e una sitemap puo' elencare solo URL dello stesso host. Le superfici da
+# indicizzare sono il sito vetrina challenge e i repository GitHub, che
+# hanno i propri meccanismi. Mappa dei contenuti: /llms.txt
+User-agent: *
+Allow: /
+Disallow: /api/
