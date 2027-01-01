@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { NavLink } from 'react-router-dom';
 import { NAV_GROUPS } from '../../lib/nav';
 import { useSession } from '../../hooks/useSession';
@@ -36,6 +37,38 @@ export function SideNav() {
   const [menu, setMenu] = useState<ContextMenuState | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<'A' | 'B' | null>(null);
   const { scenarioItems } = useContextActions();
+  const location = useLocation();
+  const navRef = useRef<HTMLElement>(null);
+  const indicatorRef = useRef<HTMLSpanElement>(null);
+
+  // Indicatore unico: linea e sfondo scorrono insieme verso la voce attiva
+  // (FLIP con transform, nessun layout shift).
+  useLayoutEffect(() => {
+    const nav = navRef.current;
+    const indicator = indicatorRef.current;
+    if (!nav || !indicator) return;
+    const move = () => {
+      const active = nav.querySelector<HTMLElement>('.rail__link.is-active');
+      if (!active) {
+        indicator.style.opacity = '0';
+        return;
+      }
+      const navRect = nav.getBoundingClientRect();
+      const rect = active.getBoundingClientRect();
+      indicator.style.opacity = '1';
+      indicator.style.width = `${rect.width}px`;
+      indicator.style.height = `${rect.height}px`;
+      indicator.style.transform = `translate(${rect.left - navRect.left + nav.scrollLeft}px, ${rect.top - navRect.top + nav.scrollTop}px)`;
+    };
+    move();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(move);
+    observer?.observe(nav);
+    window.addEventListener('resize', move);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', move);
+    };
+  }, [location.pathname, collapsed]);
 
   const openScenarioMenu = (
     slot: 'A' | 'B',
@@ -66,7 +99,8 @@ export function SideNav() {
   };
 
   return (
-    <nav className={`rail${collapsed ? ' rail--collapsed' : ''}`} aria-label="Sezioni dell'applicazione">
+    <nav ref={navRef} className={`rail${collapsed ? ' rail--collapsed' : ''}`} aria-label="Sezioni dell'applicazione">
+      <span ref={indicatorRef} className="rail__indicator" aria-hidden="true" />
       {NAV_GROUPS.map((group) => (
         <div className="rail__group" key={group.label}>
           <p className="rail__group-label">{group.label}</p>

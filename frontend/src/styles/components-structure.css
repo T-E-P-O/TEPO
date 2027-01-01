@@ -185,6 +185,20 @@
   border-right: 1px solid var(--rule);
 }
 
+.rail__indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  background: var(--accent-quiet);
+  border-left: 3px solid var(--accent);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform var(--dur-3) var(--ease), width var(--dur-3) var(--ease),
+    height var(--dur-3) var(--ease), opacity var(--dur-1) var(--ease);
+  will-change: transform;
+}
+
 .rail__group {
   padding: var(--space-2) 0 var(--space-4);
 }
@@ -199,6 +213,8 @@
 }
 
 .rail__link {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -219,8 +235,6 @@
 .rail__link.is-active {
   color: var(--text-primary);
   font-weight: 600;
-  background: var(--accent-quiet);
-  border-left-color: var(--accent);
 }
 
 .rail__icon {

@@ -108,9 +108,9 @@
     font-size: var(--fs-micro);
   }
 
-  .rail__link.is-active {
-    border-bottom-color: var(--accent);
-    background: var(--accent-quiet);
+  .rail__indicator {
+    border-left: 0;
+    border-bottom: 2px solid var(--accent);
   }
 
   .rail__text {
