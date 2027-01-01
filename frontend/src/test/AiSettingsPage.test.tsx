@@ -44,7 +44,9 @@ const STATUS_SAVED = {
   configSource: 'db',
   savedConfigs: [
     {
+      id: 1,
       provider: 'openrouter',
+      label: 'Principale',
       endpoint: 'https://openrouter.ai/api/v1',
       model: 'openai/gpt-4o-mini',
       keyConfigured: true,
@@ -151,10 +153,12 @@ describe('AiSettingsPage', () => {
     expect(screen.getByLabelText(/^Chiave API/)).toBeDisabled();
   });
 
-  it('più provider salvati: attiva con una azione e rimuove con conferma', async () => {
+  it('più configurazioni salvate: attiva con una azione e rimuove con conferma', async () => {
     const saved = [
       {
+        id: 1,
         provider: 'openrouter',
+        label: 'Principale',
         endpoint: 'https://openrouter.ai/api/v1',
         model: 'openai/gpt-4o-mini',
         keyConfigured: true,
@@ -163,7 +167,9 @@ describe('AiSettingsPage', () => {
         active: true
       },
       {
+        id: 2,
         provider: 'groq',
+        label: 'Groq riserva',
         endpoint: 'https://api.groq.com/openai/v1',
         model: 'llama-3.3-70b-versatile',
         keyConfigured: true,
@@ -185,7 +191,7 @@ describe('AiSettingsPage', () => {
           provider: 'groq',
           model: 'llama-3.3-70b-versatile',
           keyLast4: '9876',
-          savedConfigs: saved.map((c) => ({ ...c, active: c.provider === 'groq' }))
+          savedConfigs: saved.map((c) => ({ ...c, active: c.id === 2 }))
         });
       }
       if (init?.method === 'DELETE') {
@@ -199,23 +205,286 @@ describe('AiSettingsPage', () => {
     vi.stubGlobal('fetch', vi.fn(handler));
     renderPage();
 
-    await waitFor(() => expect(screen.getByText(/Provider salvati/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/Configurazioni salvate/)).toBeInTheDocument());
     expect(screen.getByText(/••••9876/)).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText(/Token amministratore/), 'token-finto');
 
     await userEvent.click(screen.getByRole('button', { name: /^Attiva$/ }));
     await waitFor(() =>
-      expect(calls.some((c) => c.url.includes('/api/admin/ai-config/groq/activate'))).toBe(true)
+      expect(calls.some((c) => c.url.includes('/api/admin/ai-config/2/activate'))).toBe(true)
     );
 
-    // Rimozione: prima la conferma, poi la DELETE sul singolo provider.
+    // Rimozione: prima la conferma, poi la DELETE sulla singola configurazione.
     const removeButtons = screen.getAllByRole('button', { name: /^Rimuovi$/ });
     await userEvent.click(removeButtons[removeButtons.length - 1]);
     expect(screen.getByRole('alertdialog')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /Rimuovi configurazione/ }));
     await waitFor(() =>
-      expect(calls.some((c) => c.method === 'DELETE' && c.url.includes('/groq'))).toBe(true)
+      expect(calls.some((c) => c.method === 'DELETE' && c.url.includes('/api/admin/ai-config/2'))).toBe(true)
     );
+  });
+
+
+  it('due chiavi OpenRouter coesistono e la seconda si aggiunge senza sovrascrivere', async () => {
+    const saved = [
+      {
+        id: 1,
+        provider: 'openrouter',
+        label: 'Principale',
+        endpoint: 'https://openrouter.ai/api/v1',
+        model: 'openai/gpt-4o-mini',
+        keyConfigured: true,
+        keyLast4: '1234',
+        aggregateOnly: true,
+        active: true
+      },
+      {
+        id: 2,
+        provider: 'openrouter',
+        label: 'Riserva',
+        endpoint: 'https://openrouter.ai/api/v1',
+        model: 'meta-llama/llama-3.3-70b-instruct',
+        keyConfigured: true,
+        keyLast4: '5678',
+        aggregateOnly: true,
+        active: false
+      }
+    ];
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    const handler: FetchLike = (input, init) => {
+      const url = String(input);
+      calls.push({ url, init });
+      if (url.includes('/api/ai/status')) {
+        return okJson({ ...STATUS_SAVED, savedConfigs: [saved[0]] });
+      }
+      if (init?.method === 'PUT') {
+        return okJson({ ...STATUS_SAVED, savedConfigs: saved });
+      }
+      return okJson({});
+    };
+    vi.stubGlobal('fetch', vi.fn(handler));
+    renderPage();
+
+    await waitFor(() => expect(screen.getAllByText('Principale').length).toBeGreaterThan(0));
+    // Nuova configurazione: il modulo non è più in modifica della prima.
+    await userEvent.click(screen.getByRole('button', { name: /Nuova configurazione/ }));
+    await userEvent.type(screen.getByLabelText(/^Etichetta/), 'Riserva');
+    await userEvent.selectOptions(
+      screen.getByLabelText(/^Modello/),
+      'meta-llama/llama-3.3-70b-instruct'
+    );
+    await userEvent.type(screen.getByLabelText(/^Chiave API/), 'chiave-finta-riserva-5678');
+    await userEvent.type(screen.getByLabelText(/Token amministratore/), 'token-finto');
+    await userEvent.click(screen.getByRole('button', { name: /Salva impostazioni/ }));
+
+    await waitFor(() => expect(screen.getAllByText('Riserva').length).toBeGreaterThan(0));
+    expect(screen.getAllByText('Principale').length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/••••5678/).length).toBeGreaterThan(0);
+    const put = calls.find((c) => c.init?.method === 'PUT');
+    const body = JSON.parse(String(put?.init?.body));
+    expect(body.id).toBeUndefined();
+    expect(body.provider).toBe('openrouter');
+    expect(body.label).toBe('Riserva');
+    expect(document.body.textContent).not.toContain('chiave-finta-riserva');
+  });
+
+  it('chiave identica già salvata: messaggio chiaro, nessuna sovrascrittura', async () => {
+    const handler: FetchLike = (input, init) => {
+      const url = String(input);
+      if (url.includes('/api/ai/status')) return okJson(STATUS_SAVED);
+      if (init?.method === 'PUT') {
+        return Promise.resolve({
+          ok: false,
+          status: 400,
+          json: () =>
+            Promise.resolve({
+              detail:
+                'Questa chiave è già salvata nella configurazione «Principale» (openrouter, modello openai/gpt-4o-mini, chiave ••••1234): non viene duplicata né sovrascritta.'
+            }),
+          text: () =>
+            Promise.resolve(
+              JSON.stringify({
+                detail:
+                  'Questa chiave è già salvata nella configurazione «Principale» (openrouter, modello openai/gpt-4o-mini, chiave ••••1234): non viene duplicata né sovrascritta.'
+              })
+            )
+        });
+      }
+      return okJson({});
+    };
+    vi.stubGlobal('fetch', vi.fn(handler));
+    renderPage();
+
+    await waitFor(() => expect(screen.getAllByText('Principale').length).toBeGreaterThan(0));
+    await userEvent.click(screen.getByRole('button', { name: /Nuova configurazione/ }));
+    await userEvent.selectOptions(screen.getByLabelText(/^Modello/), 'openai/gpt-4o-mini');
+    await userEvent.type(screen.getByLabelText(/^Chiave API/), 'chiave-finta-di-test-1234');
+    await userEvent.type(screen.getByLabelText(/Token amministratore/), 'token-finto');
+    await userEvent.click(screen.getByRole('button', { name: /Salva impostazioni/ }));
+
+    await waitFor(() =>
+      expect(screen.getAllByText(/già salvata nella configurazione/).length).toBeGreaterThan(0)
+    );
+    expect(screen.getAllByText(/non viene duplicata né sovrascritta/).length).toBeGreaterThan(0);
+    expect(document.body.textContent).not.toContain('chiave-finta-di-test');
+  });
+
+
+  it('token sopra l\'elenco: Rimuovi e Attiva senza token portano il focus sul token', async () => {
+    const saved = [
+      {
+        id: 1,
+        provider: 'openrouter',
+        label: 'Principale',
+        endpoint: 'https://openrouter.ai/api/v1',
+        model: 'openai/gpt-4o-mini',
+        keyConfigured: true,
+        keyLast4: '1234',
+        aggregateOnly: true,
+        active: true
+      },
+      {
+        id: 2,
+        provider: 'openrouter',
+        label: 'Riserva',
+        endpoint: 'https://openrouter.ai/api/v1',
+        model: 'meta-llama/llama-3.3-70b-instruct',
+        keyConfigured: true,
+        keyLast4: '5678',
+        aggregateOnly: true,
+        active: false
+      }
+    ];
+    const handler: FetchLike = (input) => {
+      if (String(input).includes('/api/ai/status')) {
+        return okJson({ ...STATUS_SAVED, savedConfigs: saved });
+      }
+      return okJson({});
+    };
+    vi.stubGlobal('fetch', vi.fn(handler));
+    renderPage();
+
+    await waitFor(() => expect(screen.getAllByText('Riserva').length).toBeGreaterThan(0));
+    const tokenField = screen.getByLabelText(/Token amministratore/);
+    const removeButtons = screen.getAllByRole('button', { name: /^Rimuovi$/ });
+    // Il campo token sta sopra l'elenco, non nel modulo sotto.
+    expect(
+      tokenField.compareDocumentPosition(removeButtons[0]) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    // Motivo visibile accanto alle azioni, sopra l'elenco.
+    expect(screen.getByText(/Attiva e Rimuovi richiedono il token/)).toBeInTheDocument();
+
+    // Rimuovi senza token: cliccabile, niente conferma, focus sul token.
+    expect(removeButtons[0]).not.toBeDisabled();
+    await userEvent.click(removeButtons[0]);
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(tokenField);
+    expect(
+      screen.getAllByText(/Inserisci il token amministratore qui sopra per rimuovere/)
+        .length
+    ).toBeGreaterThan(0);
+
+    // Attiva senza token: stesso comportamento.
+    const activate = screen.getByRole('button', { name: /^Attiva$/ });
+    expect(activate).not.toBeDisabled();
+    await userEvent.click(activate);
+    expect(document.activeElement).toBe(tokenField);
+    expect(
+      screen.getAllByText(/Inserisci il token amministratore qui sopra per attivare/)
+        .length
+    ).toBeGreaterThan(0);
+
+    // Anche Salva senza token porta sul campo invece di restare morto.
+    const save = screen.getByRole('button', { name: /Salva impostazioni/ });
+    expect(save).not.toBeDisabled();
+    await userEvent.click(save);
+    expect(document.activeElement).toBe(tokenField);
+    expect(
+      screen.getAllByText(/Inserisci il token amministratore qui sopra per salvare/)
+        .length
+    ).toBeGreaterThan(0);
+  });
+
+
+  it('Modifica carica la configurazione nel modulo, con focus e salvataggio per id', async () => {
+    const saved = [
+      {
+        id: 1,
+        provider: 'openrouter',
+        label: 'Principale',
+        endpoint: 'https://openrouter.ai/api/v1',
+        model: 'openai/gpt-4o-mini',
+        keyConfigured: true,
+        keyLast4: '1234',
+        aggregateOnly: true,
+        active: true
+      },
+      {
+        id: 2,
+        provider: 'openrouter',
+        label: 'Riserva',
+        endpoint: 'https://openrouter.ai/api/v1',
+        model: 'meta-llama/llama-3.3-70b-instruct',
+        keyConfigured: true,
+        keyLast4: '5678',
+        aggregateOnly: true,
+        active: false
+      }
+    ];
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    const handler: FetchLike = (input, init) => {
+      const url = String(input);
+      calls.push({ url, init });
+      if (url.includes('/api/ai/status')) {
+        return okJson({ ...STATUS_SAVED, savedConfigs: saved });
+      }
+      if (init?.method === 'PUT') {
+        return okJson({
+          ...STATUS_SAVED,
+          savedConfigs: saved.map((c) =>
+            c.id === 2 ? { ...c, label: 'Riserva rinominata' } : c
+          )
+        });
+      }
+      return okJson({});
+    };
+    vi.stubGlobal('fetch', vi.fn(handler));
+    renderPage();
+
+    await waitFor(() => expect(screen.getAllByText('Riserva').length).toBeGreaterThan(0));
+    // Modifica non richiede token (lettura): cliccabile e con effetto visibile.
+    const editButtons = screen.getAllByRole('button', { name: /^Modifica$/ });
+    expect(editButtons[1]).not.toBeDisabled();
+    await userEvent.click(editButtons[1]);
+
+    const labelField = screen.getByLabelText(/^Etichetta/) as HTMLInputElement;
+    expect(labelField.value).toBe('Riserva');
+    expect(document.activeElement).toBe(labelField);
+    expect(screen.getAllByText(/Modifica «Riserva»/).length).toBeGreaterThan(0);
+    expect((screen.getByLabelText(/^Modello/) as HTMLSelectElement).value).toBe(
+      'meta-llama/llama-3.3-70b-instruct'
+    );
+    // Chiave write-only: campo vuoto, solo ultime 4 cifre visibili.
+    const keyField = screen.getByLabelText(/^Chiave API/) as HTMLInputElement;
+    expect(keyField.value).toBe('');
+    expect(keyField.type).toBe('password');
+    expect(screen.getAllByText(/••••5678/).length).toBeGreaterThan(0);
+
+    // Salvataggio con token: payload con id, nessuna chiave reinviata.
+    await userEvent.clear(labelField);
+    await userEvent.type(labelField, 'Riserva rinominata');
+    await userEvent.type(screen.getByLabelText(/Token amministratore/), 'token-finto');
+    await userEvent.click(screen.getByRole('button', { name: /Salva impostazioni/ }));
+    await waitFor(() =>
+      expect(screen.getAllByText('Riserva rinominata').length).toBeGreaterThan(0)
+    );
+    const put = calls.find((c) => c.init?.method === 'PUT');
+    const body = JSON.parse(String(put?.init?.body));
+    expect(body.id).toBe(2);
+    expect(body.label).toBe('Riserva rinominata');
+    expect(body.apiKey).toBeUndefined();
+    expect(document.body.textContent).not.toContain('chiave-finta');
   });
 
   it('modello personalizzato con voce altro', async () => {

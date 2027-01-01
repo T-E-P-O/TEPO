@@ -1,6 +1,7 @@
 package it.unitn.tepo.ai.llm;
 
 import javax.crypto.Cipher;
+import javax.crypto.Mac;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
@@ -56,6 +57,31 @@ public final class AiKeyCipher {
             cipher.init(Cipher.DECRYPT_MODE, key(masterKey), new GCMParameterSpec(TAG_BITS, iv));
             byte[] plain = cipher.doFinal(raw, IV_BYTES, raw.length - IV_BYTES);
             return new String(plain, StandardCharsets.UTF_8);
+        } catch (Exception ex) {
+            return null;
+        }
+    }
+
+    // Impronta per la deduplica: HMAC-SHA256 della chiave con sottochiave
+    // separata (derivata dalla master key con separazione di dominio), così
+    // l'impronta non è un hash nudo della chiave e non aiuta a recuperarla.
+    // Restituisce null senza master key: in quel caso il salvataggio della
+    // chiave è comunque rifiutato da encrypt().
+    public static String fingerprint(String plaintext, String masterKey) {
+        if (plaintext == null || plaintext.isBlank() || !masterKeyConfigured(masterKey)) {
+            return null;
+        }
+        try {
+            Mac derive = Mac.getInstance("HmacSHA256");
+            derive.init(key(masterKey));
+            byte[] subKey = derive.doFinal(
+                    "tepo-ai-key-fingerprint-v1".getBytes(StandardCharsets.UTF_8));
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(subKey, "HmacSHA256"));
+            byte[] digest = mac.doFinal(plaintext.getBytes(StandardCharsets.UTF_8));
+            StringBuilder hex = new StringBuilder(digest.length * 2);
+            for (byte b : digest) hex.append(String.format("%02x", b));
+            return hex.toString();
         } catch (Exception ex) {
             return null;
         }

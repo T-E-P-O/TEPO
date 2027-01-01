@@ -59,6 +59,45 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
+  /api/ai/chat:
+    post:
+      tags:
+      - Assistente AI
+      summary: 'Chat assistente con instradamento per intento: saluti e domande generali, parametri, spiegazione da snapshot'
+      operationId: chatWithAssistant
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiChatRequest'
+            example:
+              text: Ciao
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatAnswer'
+        '400':
+          description: Richiesta non valida
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: Non trovato
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: Errore interno
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
   /api/ai/status:
     get:
       tags:
@@ -119,7 +158,7 @@ paths:
     put:
       tags:
       - Assistente AI
-      summary: Salva impostazioni AI, chiave write-only (token amministratore)
+      summary: Salva una configurazione AI (nuova o in modifica per id), chiave write-only; più chiavi dello stesso provider, rifiutata solo la chiave identica già salvata (token amministratore)
       operationId: saveAiConfig
       security:
       - adminToken: []
@@ -205,7 +244,7 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
-  /api/admin/ai-config/{provider}/activate:
+  /api/admin/ai-config/{id}/activate:
     post:
       tags:
       - Assistente AI
@@ -214,11 +253,12 @@ paths:
       security:
       - adminToken: []
       parameters:
-      - name: provider
+      - name: id
         in: path
         required: true
         schema:
-          type: string
+          type: integer
+          format: int64
       responses:
         '200':
           description: OK
@@ -250,7 +290,7 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
-  /api/admin/ai-config/{provider}:
+  /api/admin/ai-config/{id}:
     delete:
       tags:
       - Assistente AI
@@ -259,11 +299,12 @@ paths:
       security:
       - adminToken: []
       parameters:
-      - name: provider
+      - name: id
         in: path
         required: true
         schema:
-          type: string
+          type: integer
+          format: int64
       responses:
         '200':
           description: OK
@@ -1076,15 +1117,62 @@ components:
           maxLength: 2000
           minLength: 1
           type: string
+    AiChatRequest:
+      required:
+      - text
+      type: object
+      properties:
+        text:
+          type: string
+          maxLength: 2000
+        runId:
+          type: string
+          maxLength: 128
+          description: Risultato selezionato per le domande di spiegazione, se presente.
+    ChatAnswer:
+      type: object
+      properties:
+        intent:
+          type: string
+          enum:
+          - SALUTO
+          - GENERALE
+          - PARAMETRI
+          - SPIEGAZIONE
+          - RIFIUTO
+        reply:
+          type: string
+        proposal:
+          $ref: '#/components/schemas/ScenarioProposal'
+        explanation:
+          $ref: '#/components/schemas/ExplanationAnswer'
+        source:
+          type: string
+          enum:
+          - RULE_BASED
+          - LLM
+          - LLM_FALLBACK_RULE_BASED
+        warnings:
+          type: array
+          items:
+            type: string
     AiConfigRequest:
       required:
       - provider
       - model
       type: object
       properties:
+        id:
+          type: integer
+          format: int64
+          description: Assente = nuova configurazione, presente = modifica di quella esistente.
         provider:
           type: string
           maxLength: 64
+        label:
+          type: string
+          maxLength: 80
+          description: Etichetta per distinguere più configurazioni dello stesso provider.
         endpoint:
           type: string
           maxLength: 512
@@ -1142,7 +1230,12 @@ components:
     AiSavedConfigResponse:
       type: object
       properties:
+        id:
+          type: integer
+          format: int64
         provider:
+          type: string
+        label:
           type: string
         endpoint:
           type: string

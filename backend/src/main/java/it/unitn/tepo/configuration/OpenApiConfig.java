@@ -43,8 +43,8 @@ public class OpenApiConfig {
             "DELETE /api/imports/datasets/{id}",
             "PUT /api/admin/ai-config",
             "POST /api/admin/ai-config/test",
-            "POST /api/admin/ai-config/{provider}/activate",
-            "DELETE /api/admin/ai-config/{provider}");
+            "POST /api/admin/ai-config/{id}/activate",
+            "DELETE /api/admin/ai-config/{id}");
 
     private static final Map<String, String> OPERATION_IDS = Map.ofEntries(
             Map.entry("GET /api/buildings", "listBuildings"),
@@ -61,12 +61,13 @@ public class OpenApiConfig {
             Map.entry("POST /api/scenarios/{id}/optimize", "optimizeScenario"),
             Map.entry("POST /api/sensitivity/{scenarioId}/budget", "budgetSensitivity"),
             Map.entry("POST /api/ai/propose", "proposeScenario"),
+            Map.entry("POST /api/ai/chat", "chatWithAssistant"),
             Map.entry("POST /api/ai/explain", "explainResult"),
             Map.entry("GET /api/ai/status", "aiStatus"),
             Map.entry("PUT /api/admin/ai-config", "saveAiConfig"),
             Map.entry("POST /api/admin/ai-config/test", "testAiConfig"),
-            Map.entry("POST /api/admin/ai-config/{provider}/activate", "activateAiConfig"),
-            Map.entry("DELETE /api/admin/ai-config/{provider}", "removeAiConfig"),
+            Map.entry("POST /api/admin/ai-config/{id}/activate", "activateAiConfig"),
+            Map.entry("DELETE /api/admin/ai-config/{id}", "removeAiConfig"),
             Map.entry("POST /api/imports/buildings/validate", "validateBuildingImport"),
             Map.entry("POST /api/imports/buildings/commit", "commitBuildingImport"),
             Map.entry("GET /api/imports/datasets", "listImportDatasets"),
@@ -91,12 +92,13 @@ public class OpenApiConfig {
             Map.entry("POST /api/scenarios/{id}/optimize", "Ottimizza il portafoglio dello scenario"),
             Map.entry("POST /api/sensitivity/{scenarioId}/budget", "Analisi di sensibilità sul budget"),
             Map.entry("POST /api/ai/propose", "Propone uno scenario da testo libero (revisione umana)"),
+            Map.entry("POST /api/ai/chat", "Chat assistente con instradamento per intento: saluti e domande generali, parametri, spiegazione da snapshot"),
             Map.entry("POST /api/ai/explain", "Spiega un risultato citando solo lo snapshot del run"),
             Map.entry("GET /api/ai/status", "Stato dell'integrazione AI"),
-            Map.entry("PUT /api/admin/ai-config", "Salva impostazioni AI, chiave write-only (token amministratore)"),
+            Map.entry("PUT /api/admin/ai-config", "Salva una configurazione AI (nuova o in modifica per id), chiave write-only; più chiavi dello stesso provider, rifiutata solo la chiave identica già salvata (token amministratore)"),
             Map.entry("POST /api/admin/ai-config/test", "Verifica connessione al provider AI (token amministratore)"),
-            Map.entry("POST /api/admin/ai-config/{provider}/activate", "Rende attiva una configurazione AI salvata (token amministratore)"),
-            Map.entry("DELETE /api/admin/ai-config/{provider}", "Rimuove una configurazione AI salvata (token amministratore)"),
+            Map.entry("POST /api/admin/ai-config/{id}/activate", "Rende attiva una configurazione AI salvata (token amministratore)"),
+            Map.entry("DELETE /api/admin/ai-config/{id}", "Rimuove una configurazione AI salvata (token amministratore)"),
             Map.entry("POST /api/imports/buildings/validate", "Valida un CSV di edifici senza scrivere (token amministratore)"),
             Map.entry("POST /api/imports/buildings/commit", "Importa un CSV di edifici (token amministratore)"),
             Map.entry("GET /api/imports/datasets", "Elenca import salvati e dataset attivo, demo sintetica inclusa (token amministratore)"),
@@ -220,8 +222,9 @@ public class OpenApiConfig {
             responses.addApiResponse("404", new ApiResponse().description("Edificio non trovato"));
         }
         if (key.equals("POST /api/ai/explain")
-                || key.equals("POST /api/admin/ai-config/{provider}/activate")
-                || key.equals("DELETE /api/admin/ai-config/{provider}")) {
+                || key.equals("POST /api/ai/chat")
+                || key.equals("POST /api/admin/ai-config/{id}/activate")
+                || key.equals("DELETE /api/admin/ai-config/{id}")) {
             responses.addApiResponse("404", problemResponse("Non trovato"));
         }
         if (key.equals("POST /api/imports/datasets/{id}/activate")

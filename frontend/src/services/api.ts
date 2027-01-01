@@ -1,4 +1,5 @@
 import type {
+  AiChatAnswer,
   AiConfigPayload,
   AiExplanation,
   AiStatus,
@@ -239,16 +240,16 @@ export function testAiConfig(payload: AiConfigPayload, adminToken: string): Prom
   );
 }
 
-export function activateAiConfig(provider: string, adminToken: string): Promise<AiStatus> {
+export function activateAiConfig(id: number, adminToken: string): Promise<AiStatus> {
   return request<AiStatus>(
-    `${BASE}/admin/ai-config/${encodeURIComponent(provider)}/activate`,
+    `${BASE}/admin/ai-config/${id}/activate`,
     adminJsonBody('POST', {}, adminToken),
     { errorPrefix: 'Attivazione provider AI fallita' }
   );
 }
 
-export function removeAiConfig(provider: string, adminToken: string): Promise<AiStatus> {
-  return request<AiStatus>(`${BASE}/admin/ai-config/${encodeURIComponent(provider)}`, {
+export function removeAiConfig(id: number, adminToken: string): Promise<AiStatus> {
+  return request<AiStatus>(`${BASE}/admin/ai-config/${id}`, {
     method: 'DELETE',
     headers: adminToken.trim() ? { 'X-Admin-Token': adminToken.trim() } : {}
   }, {
@@ -268,6 +269,14 @@ export function fetchRuns(): Promise<OptimizationRun[]> {
   return request<OptimizationRun[]>(`${BASE}/runs`, {}, {
     errorPrefix: 'Errore caricamento risultati'
   });
+}
+
+export function chatWithAi(text: string, runId?: string): Promise<AiChatAnswer> {
+  return request<AiChatAnswer>(
+    `${BASE}/ai/chat`,
+    jsonBody(runId ? { text, runId } : { text }),
+    { timeoutMs: 45_000, errorPrefix: 'Errore assistente AI' }
+  );
 }
 
 export function proposeWithAi(text: string): Promise<ScenarioProposalDto> {

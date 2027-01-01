@@ -168,8 +168,12 @@ export type AiStatus = {
 };
 
 // Configurazione provider salvata: mai la chiave, solo stato e ultime 4 cifre.
+// Più configurazioni possono avere lo stesso provider: le distinguono id,
+// etichetta, modello e ultime 4 cifre.
 export type AiSavedConfig = {
+  id: number;
   provider: string;
+  label: string;
   endpoint: string;
   model: string;
   keyConfigured: boolean;
@@ -179,13 +183,29 @@ export type AiSavedConfig = {
 };
 
 export type AiConfigPayload = {
+  // Assente = nuova configurazione, presente = modifica di quella esistente.
+  id?: number;
   provider: string;
+  label?: string;
   endpoint: string;
   model: string;
   // Assente = invariata, stringa vuota = rimozione. Mai persistita nel browser.
   apiKey?: string;
   aggregateOnly: boolean;
   activate: boolean;
+};
+
+export type AiChatIntent = 'SALUTO' | 'GENERALE' | 'PARAMETRI' | 'SPIEGAZIONE' | 'RIFIUTO';
+
+// Risposta chat: proposal solo per richieste di parametri, explanation solo
+// per domande su un risultato. Saluti e domande generali: solo reply.
+export type AiChatAnswer = {
+  intent: AiChatIntent;
+  reply: string;
+  proposal: ScenarioProposalDto | null;
+  explanation: AiExplanation | null;
+  source: ScenarioProposalSource;
+  warnings: string[];
 };
 
 export type AiExplanation = {

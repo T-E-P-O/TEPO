@@ -2,6 +2,7 @@ package it.unitn.tepo.api;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import it.unitn.tepo.ai.AiAssistant;
+import it.unitn.tepo.ai.AiChatService;
 import it.unitn.tepo.ai.ResultExplainer;
 import it.unitn.tepo.ai.llm.AiConfigService;
 import it.unitn.tepo.ai.llm.LlmClient;
@@ -29,11 +30,12 @@ class AiControllerTest {
         when(service.effective()).thenReturn(config());
         when(service.masterKeyConfigured()).thenReturn(true);
         when(service.savedConfigs()).thenReturn(java.util.List.of(
-                new AiConfigService.SavedConfig("openrouter",
+                new AiConfigService.SavedConfig(1L, "openrouter", "Principale",
                         "https://openrouter.ai/api/v1", "openai/gpt-4o-mini",
                         true, "1234", true, true, java.time.Instant.now())));
         AiController controller = new AiController(
-                Mockito.mock(AiAssistant.class), Mockito.mock(ResultExplainer.class),
+                Mockito.mock(AiAssistant.class), Mockito.mock(AiChatService.class),
+                Mockito.mock(ResultExplainer.class),
                 service, "token-finto");
 
         String json = new ObjectMapper().writeValueAsString(controller.status());
@@ -43,6 +45,8 @@ class AiControllerTest {
         assertTrue(json.contains("\"configSource\":\"db\""));
         assertTrue(json.contains("\"savedConfigs\""));
         assertTrue(json.contains("\"active\":true"));
+        assertTrue(json.contains("\"label\":\"Principale\""));
+        assertTrue(json.contains("\"id\":1"));
     }
 
     @Test
@@ -63,12 +67,13 @@ class AiControllerTest {
             }
         };
         AiController statusController = new AiController(
-                Mockito.mock(AiAssistant.class), Mockito.mock(ResultExplainer.class),
+                Mockito.mock(AiAssistant.class), Mockito.mock(AiChatService.class),
+                Mockito.mock(ResultExplainer.class),
                 service, "token-finto");
         AiAdminController admin = new AiAdminController(service, failing, statusController);
 
         AiAdminController.AiTestResponse result = admin.test(
-                new AiAdminController.AiConfigRequest("openrouter",
+                new AiAdminController.AiConfigRequest(null, "openrouter", "Principale",
                         "https://openrouter.ai/api/v1", "openai/gpt-4o-mini", FAKE_KEY, true, true));
         assertFalse(result.ok());
         assertEquals("provider_error", result.kind());
