@@ -301,12 +301,42 @@
 
 .main {
   min-width: 0;
+  overflow-x: clip;
   padding: var(--space-6) var(--space-7) var(--space-8);
 }
 
 .main__inner {
   max-width: var(--page-max);
   margin: 0 auto;
+}
+
+/* Slide direzionale al cambio di sezione: solo transform e opacity. */
+.page-slide[data-direction='forward'] {
+  animation: page-slide-forward var(--dur-3) var(--ease);
+}
+
+.page-slide[data-direction='back'] {
+  animation: page-slide-back var(--dur-3) var(--ease);
+}
+
+@keyframes page-slide-forward {
+  from {
+    transform: translateX(28px);
+    opacity: 0;
+  }
+}
+
+@keyframes page-slide-back {
+  from {
+    transform: translateX(-28px);
+    opacity: 0;
+  }
+}
+
+@media print {
+  .page-slide {
+    animation: none;
+  }
 }
 
 .page {
