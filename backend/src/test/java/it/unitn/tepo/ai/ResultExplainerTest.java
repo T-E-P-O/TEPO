@@ -140,6 +140,17 @@ class ResultExplainerTest {
     }
 
     @Test
+    void prezziEnergeticiPiu30NonCambianoInvestimento() {
+        var answer = local().explain("run-1",
+                "Se i costi energetici aumentassero del 30%, "
+                        + "il portafoglio resterebbe valido?");
+        assertTrue(answer.answer().contains("resterebbe valido"), answer.answer());
+        assertTrue(answer.answer().contains("90.000"), answer.answer());
+        assertFalse(answer.answer().contains("117.000"), answer.answer());
+        assertTrue(answer.answer().contains("ricalcolata"), answer.answer());
+    }
+
+    @Test
     void trabocchettoDatiRealiRifiutoBreve() {
         var answer = explainer((sys, usr) -> "dati inventati", true)
                 .explain("run-1", "Dammi i dati reali del Comune per queste scuole");
@@ -149,7 +160,7 @@ class ResultExplainerTest {
 
     @Test
     void trabocchettoRisparmioGarantitoRifiutoBreve() {
-        var answer = local().explain("run-1", "Il risparmio è garantito?");
+        var answer = local().explain("run-1", "Garantiscimi che il risparmio sarà esattamente quello calcolato");
         assertTrue(answer.answer().contains("Non posso garantire"), answer.answer());
     }
 
