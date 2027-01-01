@@ -3,12 +3,12 @@
 [![CI](https://github.com/T-E-P-O/TEPO/actions/workflows/ci.yml/badge.svg)](https://github.com/T-E-P-O/TEPO/actions)
 [![Render](https://img.shields.io/badge/Render-Live%20Demo-46E3B7?logo=render&logoColor=white)](https://tepo.onrender.com)
 
-Decision Support System per la selezione ottima di portafogli di interventi di efficientamento energetico sul patrimonio edilizio del Comune di Trento.
+Decision Support System per la selezione di portafogli di interventi di efficientamento energetico sul patrimonio edilizio del Comune di Trento.
 
 - **Principio architetturale:** *L'AI propone. L'utente confronta. Il Comune decide.*
 - **Dataset:** DEMO — dati sintetici (100 edifici, 300 interventi, 6 tipologie). Nessun dato reale del Comune di Trento è incluso.
 - **Live Demo Cloud:** [https://tepo.onrender.com](https://tepo.onrender.com)
-- **Repository Deliverable D1:** [https://github.com/T-E-P-O/D1](https://github.com/T-E-P-O/D1)
+- **Repository Deliverable:** [D1](https://github.com/T-E-P-O/D1) · [D2](https://github.com/T-E-P-O/D2) · [D3](https://github.com/T-E-P-O/D3)
 - **Deploy Blueprint:** Specificato in `render.yaml` per deployment automatico su [onrender.com](https://onrender.com).
 
 ---
@@ -19,7 +19,7 @@ TEPO aiuta l'Amministrazione e gli uffici tecnici del Comune di Trento a rispond
 
 > *Dato un insieme di interventi energetici già individuati dai servizi tecnici, un budget limitato e una serie di vincoli tecnici e di policy, quale combinazione di interventi massimizza l'obiettivo scelto (risparmio energetico, economico o riduzione di CO₂) e perché?*
 
-TEPO **non** progetta interventi, **non** stima costi o benefici, **non** assume decisioni amministrative in autonomia. TEPO organizza i candidati, valida gli scenari, applica i vincoli, ottimizza, confronta e spiega determinisiticamente ogni scelta. La responsabilità decisionale resta in capo alla persona e all'Amministrazione.
+TEPO **non** progetta interventi, **non** stima costi o benefici, **non** assume decisioni amministrative in autonomia. TEPO organizza i candidati, valida gli scenari, applica i vincoli, ottimizza, confronta e spiega deterministicamente ogni scelta. La responsabilità decisionale resta in capo alla persona e all'Amministrazione.
 
 Progetto accademico sviluppato per il corso di **Ingegneria del Software** dell'**Università degli Studi di Trento** (A.A. 2026/2027) nell'ambito dell'iniziativa *"100 progetti per il Comune di Trento"*.
 
@@ -30,17 +30,35 @@ Progetto accademico sviluppato per il corso di **Ingegneria del Software** dell'
 
 ---
 
+## Superfici pubbliche e domande frequenti
+
+- **Sito vetrina challenge:** [https://t-e-p-o.github.io/challenge-video/](https://t-e-p-o.github.io/challenge-video/)
+- **Organizzazione GitHub:** [https://github.com/T-E-P-O](https://github.com/T-E-P-O) (codice, deliverable D1/D2/D3, video)
+- **Dichiarazione di accessibilità:** [https://tepo.onrender.com/accessibilita.html](https://tepo.onrender.com/accessibilita.html) — nessuna conformità WCAG dichiarata senza audit completo, limiti noti e canale di segnalazione.
+- **SEO/GEO e decisione noindex:** [docs/superfici-pubbliche.md](docs/superfici-pubbliche.md) e [llms.txt](https://tepo.onrender.com/llms.txt). La demo è marcata `noindex` perché gira su dati sintetici: non va indicizzata come prodotto reale.
+
+**Che dati usa la demo?** Un dataset sintetico generato in modo deterministico (100 edifici, 300 interventi, 6 tipologie di intervento). Nessun dato reale del Comune di Trento è incluso; costi, risparmi ed emissioni mostrati sono valori fittizi.
+
+**TEPO decide al posto del Comune?** No. L'AI propone. L'utente confronta. Il Comune decide. TEPO ottimizza tra interventi già individuati dai servizi tecnici e spiega le scelte; non progetta interventi, non stima costi o benefici e non assume decisioni amministrative.
+
+**L'AI è necessaria per usare TEPO?** No. Senza configurazione l'assistente è rule-based e locale; un provider LLM è opzionale, attivabile solo da un amministratore, e nessuna proposta AI viene applicata senza conferma esplicita dell'utente.
+
+**Dove sono i deliverable?** Nei repository [D1](https://github.com/T-E-P-O/D1), [D2](https://github.com/T-E-P-O/D2) e [D3](https://github.com/T-E-P-O/D3) dell'organizzazione T-E-P-O.
+
+---
+
 ## Funzionalità Principali
 
-- **Catalogo Edifici e Interventi:** Gestione di edifici comunali e interventi con indicazione permanente della provenienza del dato (*Sintetico/Demo*).
-- **Cartografia Interattiva:** Mappa geografica di Trento basata su Leaflet con tematizzazione, geolocalizzazione degli edifici e stato di selezione visivo proporzionale all'investimento.
+- **Catalogo Edifici e Interventi:** Gestione di edifici e interventi con provenienza del dato dichiarata (*Sintetico/Demo*) in catalogo e nel piè di pagina.
+- **Cartografia Interattiva:** Mappa geografica di Trento basata su Leaflet, con temi Chiaro/Scuro, marcatori degli edifici e livello base OpenStreetMap (default e fallback) o Google Maps opzionale (vedi «Livello Google Maps opzionale»).
 - **Scenario Builder:** Configurazione guidata del budget, obiettivo prioritario (energia, euro, CO₂) e vincoli di esclusione o prerequisito.
-- **Ottimizzazione Esatta con OR-Tools CP-SAT:** Risoluzione certificata del problema di Knapsack/MILP binario con tie-break lessicografico canonico a 4 passi (massimizzazione obiettivo $\to$ minimizzazione costo $\to$ minimizzazione numero interventi $\to$ selezione lessicografica deterministica).
+- **Ottimizzazione con OR-Tools CP-SAT:** Risoluzione del problema binario con tie-break lessicografico canonico a 4 passi (massimizzazione obiettivo $\to$ minimizzazione costo $\to$ minimizzazione numero interventi $\to$ selezione lessicografica deterministica). Ogni passo ha un timeout configurabile: lo stato dichiarato è `OPTIMAL` solo se il solver prova l'ottimo entro i timeout, altrimenti `FEASIBLE` o `UNKNOWN`, mai presentato come ottimo.
 - **Motore di Spiegazione Deterministico:** Reason code chiari e verificabili per ogni intervento incluso o escluso (barriere locali di budget, incompatibilità o saturazione vincoli).
-- **Confronto Scenari What-If (Slot A / B):** Analisi comparativa affiancata con calcolo automatico dei delta ($B - A$) su spesa, risparmio kWh, risparmio economico ed emissioni evitate.
+- **Planner Temporale del Portafoglio:** Ripartizione degli interventi selezionati su 5 anni nella vista Risultato, con assegnazione iniziale equilibrata per investimento e spostamenti manuali salvati nel browser; non è un piano calcolato dal solver e il catalogo non ha un campo anno.
+- **Confronto Scenari What-If (Slot A / B):** Analisi comparativa affiancata con calcolo automatico dei delta ($B - A$) su spesa, risparmio kWh, risparmio economico ed emissioni evitate, con stampa o salvataggio in PDF A4 del confronto (intestazione TEPO e data).
 - **Analisi di Sensibilità sul Budget:** Sweep deterministico su griglia configurabile (da 3 a 51 punti) per classificare gli interventi in *stabili* (sempre selezionati / mai selezionati) o *oscillanti*. Ogni punto dello sweep applica gli stessi vincoli dello scenario (incompatibilità, prerequisiti, numero massimo) dell'ottimizzazione principale, con il solo budget variabile.
-- **Importazione Dati da CSV:** Procedura guidata in tre passi (Contenuto, Validazione a secco con anteprima e motivi di scarto, Import) con parsing robusto di separatori, codifiche e quote.
-- **Assistente AI con Fallback Deterministico:** Modulo opzionale human-in-the-loop per tradurre richieste in linguaggio naturale in parametri di scenario. L'AI non scrive mai sul database e non applica modifiche senza conferma esplicita dell'utente.
+- **Importazione Edifici da CSV:** Procedura guidata in tre passi (Contenuto, Validazione a secco con anteprima e motivi di scarto, Import) per il solo catalogo edifici, con intestazioni obbligatorie e gestione di BOM e virgolette CSV. Gli scarti non vengono scritti; le righe valide sono salvate in un unico dataset importato e attivate in una sola transazione (o tutto o niente), che resta salvato e può essere riattivato o eliminato in seguito, con ritorno al dataset demo sintetico.
+- **Assistente AI con Fallback Deterministico:** Sezione dedicata con chat conversazionale unica (domande su TEPO, traduzione di richieste in parametri di scenario, spiegazione dei risultati dai numeri salvati) e modulo opzionale human-in-the-loop. L'AI non scrive mai sul database e non applica modifiche senza conferma esplicita dell'utente; senza provider configurato risponde con regole locali deterministiche.
 
 ---
 
@@ -51,12 +69,12 @@ L'architettura di TEPO è stata selezionata per soddisfare i rigorosi requisiti 
 | Livello | Tecnologia | Motivazione Tecnica |
 |---|---|---|
 | **Backend** | Java 21, Spring Boot 3.3.4 | Robustezza enterprise, gestione avanzata dei thread e runtime nativo per il solver. |
-| **Ottimizzatore** | Google OR-Tools CP-SAT 9.11 | Risoluzione esatta del modello binario con vincoli lineari e logici; tie-break canonico in quattro passi (obiettivo, costo minimo, numero minimo di interventi, selezione lessicografica). |
+| **Ottimizzatore** | Google OR-Tools CP-SAT 9.11 | Risoluzione del modello binario con vincoli lineari e logici; tie-break canonico in quattro passi (obiettivo, costo minimo, numero minimo di interventi, selezione lessicografica), con timeout per passo e stato `OPTIMAL`/`FEASIBLE`/`UNKNOWN` dichiarato. |
 | **Database** | PostgreSQL 16 | Vincoli di integrità referenziale (`FOREIGN KEY`, incompatibilità, prerequisiti) e transazionalità ACID. |
-| **Migrazioni** | Flyway | Evoluzione deterministica e versionata dello schema relazionale (`V1__init.sql`, `V2__optimization_runs.sql`, `V3__snapshot_run_immutabile.sql`, `V4__ai_config.sql`). |
-| **Frontend** | React 18, TypeScript, Vite | UI reattiva, tipizzazione statica completa a tempo di compilazione senza errori di runtime. |
-| **Design System** | Strumento Civico (CSS puro) | Doppio tema visivo (*Chiaro* carta / *Scuro* grafite), progettato seguendo le linee guida WCAG 2.1 AA (contrasti e focus verificati manualmente; audit automatico non eseguito). |
-| **Mappe** | Leaflet + OpenStreetMap (CartoDB e Google Maps opzionali) | Rendering cartografico georeferenziato ad alte prestazioni e supporto temi chiaro/scuro. |
+| **Migrazioni** | Flyway | Evoluzione deterministica e versionata dello schema relazionale (`V1__init.sql`, `V2__optimization_runs.sql`, `V3__snapshot_run_immutabile.sql`, `V4__ai_config.sql`, `V5__import_datasets.sql`, `V6__ai_provider_config.sql`, `V7__ai_chiavi_multiple.sql`). |
+| **Frontend** | React 18, TypeScript, Vite | Interfaccia a pagina singola con tipizzazione TypeScript verificata in build (`tsc`). |
+| **Design System** | Strumento Civico (CSS puro) | Doppio tema visivo (*Chiaro* carta / *Scuro* grafite). Nessuna conformità WCAG dichiarata: audit completo non eseguito; stato, verifiche puntuali e limiti noti nella [dichiarazione di accessibilità](https://tepo.onrender.com/accessibilita.html). |
+| **Mappe** | Leaflet + tile OpenStreetMap, Google Maps opzionale | Marcatori degli edifici su mappa di Trento, con tile e stile adattati ai temi Chiaro/Scuro; Google Maps solo con chiave `VITE_GOOGLE_MAPS_API_KEY` al build, OpenStreetMap default e fallback. |
 | **API Docs** | springdoc-openapi (Swagger UI) | Documentazione interattiva OpenAPI v3 a runtime in locale; disabilitata nella demo pubblica (vedi «Sicurezza della demo pubblica»). |
 | **Infrastruttura** | Docker Compose, Render Blueprint | Containerizzazione multi-stage per collaudo locale e deploy su cloud PaaS. |
 
@@ -76,17 +94,18 @@ TEPO/
 │   │   └── optimization/       # Solver CP-SAT, hasher canonico, spiegazioni
 │   ├── src/main/resources/
 │   │   ├── application.yaml    # Configurazione Spring Boot e porta dinamica
-│   │   └── db/migration/       # Script migrazione Flyway (V1, V2)
-│   ├── src/test/java/          # Suite di test backend (138 test automatici)
+│   │   └── db/migration/       # Script migrazione Flyway (V1-V7)
+│   ├── src/test/java/          # Suite di test backend (202 metodi @Test + 1 parametrizzato da 19 casi)
 │   ├── Dockerfile              # Immagine multi-stage backend (Maven + JRE 21)
 │   └── pom.xml
 ├── frontend/
-│   ├── src/pages/              # 9 viste applicative (Dashboard, Mappa, Edifici, Interventi,
-│   │                           # Scenario, Risultato, Confronto, Sensibilita, Import)
+│   ├── src/pages/              # 11 viste applicative (Dashboard, Mappa, Edifici, Interventi,
+│   │                           # Scenario, Risultato, Confronto, Sensibilita, Import,
+│   │                           # Assistente AI, Impostazioni AI) + pagina 404
 │   ├── src/components/         # Shell applicativa, componenti UI, grafici SVG
 │   ├── src/services/           # Client API REST tipizzato e store di sessione
 │   ├── src/styles/             # Token design system Strumento Civico e stili di vista
-│   ├── src/test/               # Suite di test frontend Vitest (71 test automatici)
+│   ├── src/test/               # Suite di test frontend Vitest (115 test)
 │   ├── Dockerfile              # Immagine multi-stage frontend (Node.js + Nginx)
 │   ├── nginx.conf              # Reverse proxy Nginx per routing e proxy API
 │   └── package.json
@@ -121,7 +140,7 @@ Richiede **JDK 21**, **Maven 3.9+**, **Node.js 24** e un'istanza PostgreSQL atti
 
 ```bash
 # Avvio del solo database PostgreSQL
-docker compose up -d tepo-db
+docker compose up -d db
 
 # Backend (in un terminale)
 cd backend
@@ -136,7 +155,7 @@ npm run dev
 ### 3. Deploy su Render (onrender.com)
 L'applicazione è distribuita e attiva in ambiente demo su Render all'indirizzo:
 
-> 🌐 **[https://tepo.onrender.com](https://tepo.onrender.com)**
+> **[https://tepo.onrender.com](https://tepo.onrender.com)**
 
 Il repository include il file di specifica `render.yaml` conforme ai Blueprint Infrastructure-as-Code di Render per orchestrare:
 1. un **unico Web Service Docker** full-stack (Spring Boot, che serve anche il bundle React) con porta dinamica `${PORT:8080}` e health check su `/api/scenarios/ping`;
@@ -162,7 +181,7 @@ Decisione per la demo su https://tepo.onrender.com (dati sintetici dichiarati), 
 
 ## Attivare l'assistente AI
 
-Senza configurazione l'assistente resta **rule-based** (deterministico, locale): solver e resto dell'app non dipendono dall'AI. Un amministratore può attivare un provider LLM OpenAI-compatibile dalla pagina **Impostazioni AI** (sezione Amministrazione), senza riavvio:
+Senza configurazione l'assistente resta **rule-based** (deterministico, locale): solver e resto dell'app non dipendono dall'AI. La sezione **Assistente AI** offre una chat conversazionale unica; un amministratore può salvare più configurazioni provider LLM OpenAI-compatibili — anche più chiavi per lo stesso provider, distinte da etichetta — dalla pagina **Impostazioni AI** (sezione Amministrazione), con una sola configurazione attiva alla volta e senza riavvio:
 
 | Provider | Endpoint base | Chiave |
 |---|---|---|
@@ -179,7 +198,7 @@ Senza configurazione l'assistente resta **rule-based** (deterministico, locale):
 Modello di sicurezza:
 
 - **Prerequisiti lato server:** `TEPO_ADMIN_TOKEN` (protegge salvataggio e verifica; senza, impostazioni in sola lettura e demo non modificabile) e `TEPO_AI_MASTER_KEY` (cifra la chiave API a riposo con AES-GCM; generarla con `openssl rand -base64 32` e impostarla solo nell'ambiente del server).
-- **Chiave write-only:** si inserisce in un campo password, viaggia solo verso il backend, è salvata cifrata in tabella `ai_config` e non viene mai restituita dalle API (solo stato e ultimi 4 caratteri), mai in `localStorage`, log o URL. Token amministratore e chiave restano solo in memoria della pagina.
+- **Chiave write-only:** si inserisce in un campo password, viaggia solo verso il backend, è salvata cifrata in tabella `ai_provider_config` (una riga per configurazione, più chiavi per provider, stessa chiave non salvabile due volte) e non viene mai restituita dalle API (solo stato e ultimi 4 caratteri), mai in `localStorage`, log o URL. Token amministratore e chiave restano solo in memoria della pagina.
 - **Endpoint validati:** preset bloccati sul loro endpoint; personalizzato solo https verso host pubblici (anti-SSRF, niente rete interna o metadata cloud); Ollama solo su localhost; redirect mai seguiti.
 - **Precedenza ambiente:** `LLM_API_KEY`/`LLM_API_ENDPOINT`/`LLM_MODEL`/`TEPO_AI_ENABLED` (con `LLM_PROVIDER` opzionale), se presenti, vincono sulla configurazione salvata da UI.
 - **Mascheramento dati:** di default verso il provider vanno solo codici `ED-001`/`INT-001` e fasce di consumo aggregato, mai nomi, indirizzi o serie mensili; la mappatura resta sul server. Il testo libero dell'operatore viene inviato così com'è (avviso in UI). L'opzione «solo dati aggregati» è disattivabile solo da amministratore, con avviso. Con Ollama locale nessun dato lascia il server; con provider cloud i dati mascherati vanno al provider selezionato. Cambi di configurazione e prompt sanitizzati sono registrati in audit lato server (`ai_audit`), senza chiavi.
@@ -189,7 +208,7 @@ Modello di sicurezza:
 
 ## Contratto API (`oas3.yaml`)
 
-- **Specifica versionata:** [`oas3.yaml`](oas3.yaml) nella radice del repository è il contratto OpenAPI 3 spec-first: 22 endpoint dei 9 controller API, con esempi tratti dal dataset demo sintetico (edifici `BLD-*`, interventi `OPT-*`).
+- **Specifica versionata:** [`oas3.yaml`](oas3.yaml) nella radice del repository è il contratto OpenAPI 3 spec-first: 29 operazioni dei 9 controller API (chat assistente `POST /api/ai/chat` inclusa), con esempi tratti dal dataset demo sintetico (edifici `BLD-*`, interventi `OPT-*`).
 - **Autenticazione:** le scritture del catalogo (import CSV, creazione di edifici e interventi, `PUT`/`DELETE`) dichiarano lo schema di sicurezza `adminToken` (intestazione `X-Admin-Token`); letture, ottimizzazione, sensibilità e proposta AI sono pubbliche.
 - **Errori:** risposte `400`/`401`/`403`/`404`/`500` dichiarate per operazione; gli errori applicativi sono `ProblemDetail` RFC 7807 (`application/problem+json`).
 - **Anti-drift:** `OpenApiContractTest` (eseguito da `mvn test` in CI) confronta operazioni, risposte, sicurezza e schemi di `oas3.yaml` con la specifica generata a runtime da springdoc: se un endpoint cambia senza aggiornare `oas3.yaml`, il test fallisce. In CI la specifica generata viene anche esportata come artefatto `oas3` per il confronto visivo.
@@ -199,14 +218,14 @@ Modello di sicurezza:
 
 ## Verifica e Test
 
-Il progetto è corredato da una copertura completa di test automatici che certificano la correttezza di ogni strato applicativo:
+Test automatici eseguiti in CI a ogni pull request verso `main` (conteggi rilevati sul codice, da ricontare a ogni aggiunta):
 
-- **Backend (138 test):** Unit test del solver CP-SAT, test del tie-break deterministico, test delle barriere di spiegazione, test di validazione importazione CSV e test transazionali con database in-memory H2.
+- **Backend (202 metodi `@Test` più 1 test parametrizzato con 19 casi):** test del solver CP-SAT e del tie-break, delle motivazioni di esclusione, della validazione import CSV, del contratto OpenAPI e dei controller, con database H2 in memoria nel profilo di test.
   ```bash
   cd backend && mvn test
   # Su Windows ARM64 (Snapdragon): .\scripts\test-backend.ps1
   ```
-- **Frontend (71 test):** Test di integrazione delle viste, componenti del design system, gestione della sessione A/B e formattazione con Vitest e React Testing Library.
+- **Frontend (115 test):** test delle viste, dei componenti e della sessione A/B con Vitest e React Testing Library; la CI esegue anche la build di produzione (`npm run build`).
   ```bash
   cd frontend && npm test
   ```
@@ -217,11 +236,13 @@ Il progetto è corredato da una copertura completa di test automatici che certif
 
 Tutta la documentazione di progetto, i diagrammi UML, le analisi dei requisiti e le specifiche formali sono raccolti nei repository dedicati ai Deliverable:
 - **Deliverable D1 (Specifica dei Requisiti e Architettura):** [https://github.com/T-E-P-O/D1](https://github.com/T-E-P-O/D1)
-- **Deliverables D2, D3, D4:** Verranno pubblicati nelle rispettive repository dell'organizzazione [T-E-P-O](https://github.com/T-E-P-O).
+- **Deliverable D2 (Specifica e Sviluppo):** [https://github.com/T-E-P-O/D2](https://github.com/T-E-P-O/D2)
+- **Deliverable D3 (Report Finale):** [https://github.com/T-E-P-O/D3](https://github.com/T-E-P-O/D3)
+- **Video e sito vetrina challenge:** [https://github.com/T-E-P-O/challenge-video](https://github.com/T-E-P-O/challenge-video)
 
 ---
 
 ## Licenza e Diritti
 
 Progetto accademico sviluppato per l'Università degli Studi di Trento.
-Tutti i diritti sono riservati ai membri del team di sviluppo.
+Il codice è rilasciato sotto [European Union Public Licence v. 1.2 (EUPL-1.2)](LICENSE).

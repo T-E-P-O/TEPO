@@ -28,6 +28,9 @@ function ProvenanceFooter() {
       <span className="provenance__item">
         TEPO · Università di Trento · A.A. 2026/2027
       </span>
+      <span className="provenance__item">
+        <a href="/accessibilita.html">Accessibilità</a>
+      </span>
     </footer>
   );
 }
