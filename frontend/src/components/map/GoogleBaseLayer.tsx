@@ -30,6 +30,7 @@ declare global {
   interface Window {
     google?: { maps?: GoogleMapsApi };
     gm_authFailure?: () => void;
+    __tepoGoogleMapsReady?: () => void;
   }
 }
 
@@ -39,28 +40,44 @@ let loaderPromise: Promise<GoogleMapsApi> | null = null;
 // arriva, se la chiave viene rifiutata (gm_authFailure) o dopo il timeout:
 // chi chiama ricade su OpenStreetMap.
 export function loadGoogleMaps(apiKey: string, timeoutMs = 12_000): Promise<GoogleMapsApi> {
-  if (window.google?.maps) return Promise.resolve(window.google.maps);
+  if (window.google?.maps?.Map) return Promise.resolve(window.google.maps);
   if (loaderPromise) return loaderPromise;
   loaderPromise = new Promise<GoogleMapsApi>((resolve, reject) => {
-    const timer = window.setTimeout(() => reject(new Error('timeout Google Maps')), timeoutMs);
     const fail = (error: Error) => {
       window.clearTimeout(timer);
       loaderPromise = null;
       reject(error);
     };
-    window.gm_authFailure = () => fail(new Error('chiave Google Maps rifiutata'));
+    const timer = window.setTimeout(
+      () => fail(new Error('timeout nel caricamento di Google Maps (rete o CSP)')),
+      timeoutMs
+    );
+    // loading=async richiede la callback: a script.onload google.maps è
+    // ancora un oggetto vuoto senza Map, risolvere lì faceva fallire la
+    // costruzione della mappa e scattare il fallback OSM.
+    window.__tepoGoogleMapsReady = () => {
+      if (window.google?.maps?.Map) {
+        window.clearTimeout(timer);
+        resolve(window.google.maps);
+      } else {
+        fail(new Error('Google Maps caricato senza API mappa disponibile'));
+      }
+    };
+    window.gm_authFailure = () =>
+      fail(
+        new Error(
+          'chiave Google Maps rifiutata: controllare restrizioni referrer ' +
+            '(https://tepo.onrender.com/*), Maps JavaScript API abilitata e fatturazione'
+        )
+      );
     const script = document.createElement('script');
     script.src =
       'https://maps.googleapis.com/maps/api/js?key=' +
       encodeURIComponent(apiKey) +
-      '&v=weekly&loading=async';
+      '&v=weekly&loading=async&callback=__tepoGoogleMapsReady';
     script.async = true;
-    script.onload = () => {
-      window.clearTimeout(timer);
-      if (window.google?.maps) resolve(window.google.maps);
-      else fail(new Error('Google Maps non disponibile'));
-    };
-    script.onerror = () => fail(new Error('caricamento Google Maps fallito'));
+    script.onerror = () =>
+      fail(new Error('caricamento script Google Maps fallito (rete o CSP)'));
     document.head.appendChild(script);
   });
   return loaderPromise;
@@ -119,7 +136,7 @@ export function GoogleBaseLayer({
 }: {
   apiKey: string;
   theme: Theme;
-  onError: () => void;
+  onError: (reason: string) => void;
 }) {
   const map = useMap();
 
@@ -175,7 +192,15 @@ export function GoogleBaseLayer({
       if (!Number.isInteger(map.getZoom())) rest();
     };
 
+    // Primo caricamento a volte rifiutato e poi ok: un retry automatico
+    // prima del fallback OSM, senza loop.
     loadGoogleMaps(apiKey)
+      .catch(
+        () =>
+          new Promise<GoogleMapsApi>((resolve, reject) => {
+            window.setTimeout(() => loadGoogleMaps(apiKey).then(resolve, reject), 600);
+          })
+      )
       .then((api) => {
         if (cancelled) return;
         mapsApi = api;
@@ -193,14 +218,29 @@ export function GoogleBaseLayer({
           clickableIcons: false,
           styles: theme === 'dark' ? GOOGLE_DARK_STYLES : undefined
         });
+        // gm_authFailure può arrivare anche dopo il caricamento: senza
+        // questo aggancio la mappa resterebbe vuota senza fallback.
+        window.gm_authFailure = () => {
+          loaderPromise = null;
+          if (!cancelled) {
+            onError(
+              'chiave Google Maps rifiutata: controllare restrizioni referrer ' +
+                '(https://tepo.onrender.com/*), Maps JavaScript API abilitata e fatturazione'
+            );
+          }
+        };
         rest();
         map.on('zoomanim', onZoomAnim);
         map.on('zoomend', onZoomEnd);
         map.on('move', onMove);
         map.on('moveend resize', rest);
       })
-      .catch(() => {
-        if (!cancelled) onError();
+      .catch((error: unknown) => {
+        const reason =
+          error instanceof Error ? error.message : 'errore sconosciuto Google Maps';
+        // Solo il motivo, mai la chiave.
+        console.warn('[TEPO mappa]', reason);
+        if (!cancelled) onError(reason);
       });
 
     return () => {

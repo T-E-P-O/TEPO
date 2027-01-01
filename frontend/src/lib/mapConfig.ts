@@ -41,10 +41,10 @@ export const STATE_PATH: Record<
   BuildingState,
   { fillOpacity: number; weight: number; dashArray?: string }
 > = {
-  selected: { fillOpacity: 0.85, weight: 2 },
-  mixed: { fillOpacity: 0.75, weight: 2, dashArray: '8 3' },
-  excluded: { fillOpacity: 0.1, weight: 2, dashArray: '2 3' },
-  'not-evaluated': { fillOpacity: 0.05, weight: 1.5, dashArray: '1 4' }
+  selected: { fillOpacity: 0.55, weight: 2.5 },
+  mixed: { fillOpacity: 0.45, weight: 2.5, dashArray: '8 3' },
+  excluded: { fillOpacity: 0.22, weight: 2.5, dashArray: '3 2' },
+  'not-evaluated': { fillOpacity: 0.15, weight: 2, dashArray: '2 3' }
 };
 
 export const CARTO_KEY = (import.meta as unknown as { env?: Record<string, string> }).env
@@ -104,9 +104,9 @@ export type BuildingRow = {
 };
 
 export function markerRadius(sizingCents: number, maxCents: number): number {
-  if (sizingCents <= 0 || maxCents <= 0) return 6;
+  if (sizingCents <= 0 || maxCents <= 0) return 5;
   const ratio = Math.min(1, sizingCents / maxCents);
-  return 6 + 14 * Math.sqrt(ratio);
+  return 5 + 8 * Math.sqrt(ratio);
 }
 
 export function interventionState(
