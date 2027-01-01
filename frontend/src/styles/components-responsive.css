@@ -109,6 +109,33 @@
     border-left: 0;
     border-bottom: 2px solid transparent;
     font-size: var(--fs-micro);
+    /* Nomi sempre leggibili: colore primario, nessuna maschera,
+       gradiente, opacità o filtro che li scurisca o annebbi. */
+    color: var(--text-primary);
+    opacity: 1;
+    filter: none;
+    -webkit-mask-image: none;
+    mask-image: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .rail__link.is-active {
+    color: var(--on-accent);
+  }
+
+  /* Terzo sticky (intestazione pagina) fuori su mobile: restano fascia
+     e navigazione, meno repaint a ogni frame di scroll. */
+  .page-head {
+    position: static;
+  }
+
+
+  .rail__link:hover {
+    color: var(--text-primary);
+  }
+
+  .rail__link.is-active:hover {
+    color: var(--on-accent);
   }
 
   .rail__indicator {
@@ -118,7 +145,8 @@
 
   .rail__text {
     display: inline;
-    font-size: 10px;
+    font-size: 11px;
+    font-weight: 500;
     white-space: nowrap;
   }
 
