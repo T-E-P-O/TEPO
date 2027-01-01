@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { fetchInterventions, optimizeScenario, type OptimizePayload } from '../services/api';
 import {
   loadScenario,
@@ -31,7 +31,6 @@ import {
   Spinner
 } from '../components/ui/primitives';
 import { Icon } from '../components/ui/Icon';
-import AiAssistantPanel from '../components/AiAssistantPanel';
 import CandidateSelection from '../components/scenario/CandidateSelection';
 import '../styles/pages/scenario.css';
 
@@ -55,6 +54,7 @@ type Slot = '' | 'A' | 'B';
 
 export default function ScenarioBuilder() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { push } = useToast();
 
   const {
@@ -222,7 +222,28 @@ export default function ScenarioBuilder() {
     setExcluded(new Set());
     setAiApplied(true);
     setError(null);
+    const kept = new Set(proposal.candidateOptionIds);
+    setAiExcludedIds(options.map((option) => option.id).filter((id) => !kept.has(id)));
   };
+
+  // Proposta accettata nella sezione Assistente AI: arriva via stato di
+  // navigazione e viene applicata una sola volta, con revisione qui.
+  const aiProposalAppliedRef = useRef(false);
+  useEffect(() => {
+    const proposal = (location.state as { aiProposal?: ScenarioProposalDto } | null)
+      ?.aiProposal;
+    if (!proposal || aiProposalAppliedRef.current || options.length === 0) return;
+    aiProposalAppliedRef.current = true;
+    restoredRef.current = true;
+    applyProposal(proposal);
+    push({
+      kind: 'info',
+      title: 'Proposta assistente applicata',
+      text: 'Parametri caricati dalla sezione Assistente AI: rivedili prima di ottimizzare.'
+    });
+    navigate('/scenario', { replace: true, state: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.state, options]);
 
   const openRowMenu = (
     option: InterventionOption,
@@ -432,11 +453,19 @@ export default function ScenarioBuilder() {
           </Panel>
 
 
-          <AiAssistantPanel
-            allOptionIds={options.map((option) => option.id)}
-            onApply={applyProposal}
-            onExcludedIdsChange={setAiExcludedIds}
-          />
+          <Panel
+            title="Assistente AI"
+            subtitle="La chat assistente ha una sezione dedicata: domande su TEPO, proposte di parametri e spiegazione dei risultati."
+          >
+            <p className="hint">
+              Descrivi lo scenario a parole nella sezione assistente; se accetti una
+              proposta, torni qui con budget, obiettivo e candidati già caricati da
+              rivedere.
+            </p>
+            <Link className="btn btn--secondary btn--sm" to="/assistente-ai">
+              Apri Assistente AI
+            </Link>
+          </Panel>
         </div>
 
         {/* ---- Colonna destra: ledger candidati + dock sticky --------------- */}

@@ -57,8 +57,8 @@ class OpenApiContractTest {
 
         assertEquals(operations(runtime), operations(versioned),
                 "Operazioni (metodo, percorso, operationId, risposte, sicurezza) diverse tra runtime e oas3.yaml");
-        assertEquals(28, operations(versioned).size(),
-                "Il contratto deve coprire i 28 endpoint dei 9 controller API");
+        assertEquals(29, operations(versioned).size(),
+                "Il contratto deve coprire i 29 endpoint dei 9 controller API");
         assertEquals(schemaProperties(runtime), schemaProperties(versioned),
                 "Schemi o proprietà diverse tra runtime e oas3.yaml");
 

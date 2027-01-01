@@ -1,0 +1,167 @@
+/* TEPO — Sezione Assistente AI: chat, proposta e caricamento a fasi.
+   Solo token esistenti, tema Chiaro/Scuro ereditato. */
+
+.ai-chat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: 820px;
+}
+
+.ai-chat__log {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-height: 56vh;
+  overflow-y: auto;
+  padding-right: var(--space-1);
+}
+
+.ai-chat__message {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--rule);
+  background: var(--surface-panel);
+}
+
+.ai-chat__message--utente {
+  align-self: flex-end;
+  max-width: 85%;
+  background: var(--surface-sunken);
+  border-left: 3px solid var(--text-primary);
+}
+
+.ai-chat__message--assistente {
+  align-self: flex-start;
+  width: min(100%, 720px);
+  border-left: 3px solid var(--accent);
+}
+
+.ai-chat__message-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-1);
+  font-size: var(--fs-xs);
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.ai-chat__text {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.ai-chat__message .notice,
+.ai-chat__message .ai-proposal {
+  margin-top: var(--space-3);
+}
+
+.ai-chat__suggestions,
+.ai-chat__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+/* Caricamento stile terminale/agent: fasi testuali in monospace, fase
+   corrente evidenziata, cursore a blocco. Il movimento è solo il cursore:
+   spiega che il lavoro è in corso, niente decorazione. */
+.ai-agent-progress {
+  align-self: flex-start;
+  width: min(100%, 520px);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--rule-strong);
+  background: var(--surface-sunken);
+  font-family: var(--font-num, ui-monospace, monospace);
+  font-size: var(--fs-xs);
+  color: var(--text-secondary);
+}
+
+.ai-agent-progress__head {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.ai-agent-progress__elapsed {
+  margin-left: auto;
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.ai-agent-progress__phases {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ai-agent-progress__phases .is-done {
+  color: var(--text-tertiary);
+}
+
+.ai-agent-progress__phases .is-current {
+  color: var(--text-primary);
+}
+
+.ai-agent-progress__phases .is-pending {
+  color: var(--text-tertiary);
+  opacity: 0.65;
+}
+
+.ai-agent-progress__cursor {
+  display: inline-block;
+  width: 0.55em;
+  height: 1em;
+  margin-left: 0.35em;
+  vertical-align: text-bottom;
+  background: var(--accent);
+  animation: ai-agent-cursor 1s steps(1) infinite;
+}
+
+@keyframes ai-agent-cursor {
+  0%,
+  55% {
+    opacity: 1;
+  }
+  56%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-agent-progress__cursor {
+    animation: none;
+    opacity: 1;
+  }
+}
+
+@media (max-width: 720px) {
+  .ai-chat__log {
+    max-height: none;
+    overflow-y: visible;
+  }
+
+  .ai-chat__message--utente {
+    max-width: 100%;
+  }
+}
+
+@media print {
+  .ai-assistant {
+    display: none !important;
+  }
+}
