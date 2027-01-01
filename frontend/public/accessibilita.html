@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Dichiarazione di accessibilità — TEPO</title>
+    <meta
+      name="description"
+      content="Dichiarazione di accessibilità di TEPO (Trento Energy Portfolio Optimizer): stato dichiarato senza claim di conformità, cosa è curato e verificato nel codice, limiti noti e come segnalare una barriera."
+    />
+    <meta name="robots" content="noindex, follow" />
+    <link rel="canonical" href="https://tepo.onrender.com/accessibilita.html" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/logo/logo-mark-32.png" />
+    <style>
+      body {
+        margin: 0 auto;
+        max-width: 44rem;
+        padding: 2rem 1.25rem 4rem;
+        background: #f3f1ea;
+        color: #17191c;
+        font-family: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+        line-height: 1.6;
+      }
+      h1 { font-size: 1.6rem; line-height: 1.25; }
+      h2 { font-size: 1.15rem; margin-top: 2rem; }
+      a { color: #1f4e5a; }
+      a:focus-visible { outline: 2px solid #1f4e5a; outline-offset: 2px; }
+      @media (prefers-color-scheme: dark) {
+        body { background: #0e1013; color: #e8e5de; }
+        a { color: #7fb8c2; }
+        a:focus-visible { outline-color: #7fb8c2; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Dichiarazione di accessibilità — TEPO</h1>
+      <p>
+        TEPO (Trento Energy Portfolio Optimizer) è un Decision Support System
+        accademico pensato per un soggetto pubblico, il Comune di Trento.
+        Questa dichiarazione segue lo spirito della Legge Stanca e delle
+        dichiarazioni in stile AgID, con riferimento a EN 301 549 / WCAG 2.2
+        livello AA, ma è una dichiarazione volontaria del team di progetto:
+        TEPO non è un servizio pubblico attivo e questa demo usa dati
+        sintetici.
+      </p>
+
+      <h2>Stato di conformità</h2>
+      <p>
+        <strong>Nessuna conformità è dichiarata.</strong> Non è stato eseguito
+        un audit completo di accessibilità (automatico o manuale) su tutte le
+        viste, quindi non affermiamo la conformità a WCAG 2.2 AA, EN 301 549
+        o ad altri standard. L'impegno del progetto è verso WCAG 2.2 AA; lo
+        stato reale è quello descritto sotto, verificato nel codice alla data
+        di aggiornamento.
+      </p>
+
+      <h2>Cosa è curato e verificato nel codice</h2>
+      <ul>
+        <li>Collegamento «Salta al contenuto» come primo elemento focalizzabile di ogni vista.</li>
+        <li>Focus da tastiera sempre visibile (<code>:focus-visible</code> con contorno dedicato in entrambi i temi, Chiara e Scura).</li>
+        <li>Rispetto di <code>prefers-reduced-motion</code>: animazioni e transizioni ridotte a durata quasi nulla.</li>
+        <li>Titolo del documento aggiornato a ogni cambio di vista e focus spostato sul contenuto principale.</li>
+        <li>Grafici SVG con ruolo e etichetta descrittiva e tabella equivalente per lettori di schermo.</li>
+        <li>Etichette <code>aria-label</code> su controlli e regioni principali; il marchio decorativo ha testo alternativo vuoto e il collegamento che lo contiene è etichettato.</li>
+        <li>Provenienza del dato (sintetico/demo) dichiarata in permanenza nel piè di pagina, non affidata al solo colore.</li>
+        <li>Questa pagina e la sintesi senza JavaScript sono testo statico leggibile senza eseguire l'applicazione.</li>
+      </ul>
+
+      <h2>Limiti noti</h2>
+      <ul>
+        <li>L'applicazione interattiva richiede JavaScript: senza, è disponibile solo la sintesi statica con i collegamenti a codice e deliverable.</li>
+        <li>La vista Mappa (Leaflet) è intrinsecamente visiva: gli stessi edifici sono consultabili nella vista Edifici in forma tabellare, ma l'esplorazione geografica da tastiera e lettore di schermo non è equivalente.</li>
+        <li>Contrasti e dimensioni dei bersagli tattili sono stati curati in progettazione e verificati manualmente in modo puntuale, non misurati in modo sistematico su ogni componente e stato.</li>
+        <li>Non è stata fatta una verifica completa con tecnologie assistive (lettori di schermo, ingrandimento, navigazione solo da tastiera su tutti i flussi): barriere non ancora emerse possono esistere.</li>
+      </ul>
+
+      <h2>Segnalazione di barriere</h2>
+      <p>
+        Chi incontra una barriera può segnalarla aprendo una issue nel
+        repository del progetto:
+        <a href="https://github.com/T-E-P-O/TEPO/issues">github.com/T-E-P-O/TEPO/issues</a>.
+        Indicare vista, azione tentata, tecnologia assistiva usata e cosa
+        impedisce di completarla aiuta a riprodurre e correggere il problema.
+        Le barriere corrette o dichiarate come limiti noti aggiornano questa
+        pagina.
+      </p>
+
+      <h2>Aggiornamento</h2>
+      <p>Ultimo aggiornamento: 1 gennaio 2027.</p>
+      <p><a href="/">Torna alla demo TEPO</a> · <a href="https://github.com/T-E-P-O/TEPO">Codice e README</a></p>
+    </main>
+  </body>
+</html>
