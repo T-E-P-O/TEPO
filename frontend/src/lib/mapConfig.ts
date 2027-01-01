@@ -50,9 +50,10 @@ export const STATE_PATH: Record<
 export const CARTO_KEY = (import.meta as unknown as { env?: Record<string, string> }).env
   ?.VITE_CARTO_API_KEY;
 
-// Livello base della mappa: OpenStreetMap è default e fallback; Google Maps
-// è opzionale e richiede la chiave da variabile ambiente Vite (build time),
-// mai committata. Senza chiave il selettore Google resta disabilitato.
+// Livello base della mappa: con chiave presente Google Maps è principale,
+// OpenStreetMap è fallback automatico e scelta manuale. La chiave arriva da
+// variabile ambiente Vite (build time), mai committata; senza chiave il
+// selettore Google resta disabilitato.
 export type MapBaseLayer = 'osm' | 'google';
 
 export const GOOGLE_MAPS_KEY = (
