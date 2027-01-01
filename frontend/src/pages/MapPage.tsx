@@ -131,8 +131,10 @@ export default function MapPage() {
   });
   const [menu, setMenu] = useState<ContextMenuState | null>(null);
   const [stateFilter, setStateFilter] = useState<BuildingState | 'all'>('all');
+  // Con chiave presente Google Maps è il livello principale; OSM resta
+  // fallback automatico (senza chiave o errore) e scelta manuale salvata.
   const [baseLayer, setBaseLayer] = useState<MapBaseLayer>(() =>
-    GOOGLE_MAPS_KEY && window.localStorage.getItem('tepo:map-layer') === 'google'
+    GOOGLE_MAPS_KEY && window.localStorage.getItem('tepo:map-layer') !== 'osm'
       ? 'google'
       : 'osm'
   );
