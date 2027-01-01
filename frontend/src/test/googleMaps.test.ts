@@ -6,6 +6,7 @@ describe('loadGoogleMaps', () => {
     vi.resetModules();
     delete (window as { google?: unknown }).google;
     delete (window as { gm_authFailure?: unknown }).gm_authFailure;
+    delete (window as { __tepoGoogleMapsReady?: unknown }).__tepoGoogleMapsReady;
     document.head.querySelectorAll('script').forEach((node) => node.remove());
   });
 
@@ -14,8 +15,10 @@ describe('loadGoogleMaps', () => {
     const promise = loadGoogleMaps('chiave-di-test');
     const script = document.head.querySelector('script');
     expect(script?.src).toContain('maps.googleapis.com/maps/api/js?key=chiave-di-test');
+    expect(script?.src).toContain('callback=__tepoGoogleMapsReady');
     (window as { google?: unknown }).google = { maps: { Map: vi.fn(), event: {} } };
-    script?.dispatchEvent(new Event('load'));
+    // loading=async: risolve la callback Google, non script.onload.
+    window.__tepoGoogleMapsReady?.();
     await expect(promise).resolves.toBeDefined();
   });
 

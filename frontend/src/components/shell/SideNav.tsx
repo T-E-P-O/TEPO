@@ -53,6 +53,10 @@ export function SideNav() {
         indicator.style.opacity = '0';
         return;
       }
+      // Mobile: voce attiva sempre interamente visibile, mai tagliata al bordo.
+      if (nav.scrollWidth > nav.clientWidth) {
+        active.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'auto' });
+      }
       const navRect = nav.getBoundingClientRect();
       const rect = active.getBoundingClientRect();
       indicator.style.opacity = '1';

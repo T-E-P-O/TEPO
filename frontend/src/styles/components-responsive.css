@@ -86,6 +86,8 @@
     padding: 0;
     overflow-x: auto;
     overflow-y: hidden;
+    scroll-padding-inline: 12px;
+    scrollbar-width: none;
     border-right: 0;
     border-bottom: 1px solid var(--rule);
   }
@@ -100,6 +102,7 @@
   }
 
   .rail__link {
+    flex: 0 0 auto;
     flex-direction: column;
     gap: 1px;
     padding: 7px 12px;
