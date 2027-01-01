@@ -86,6 +86,13 @@ export function useHoverIntent({ activeId, onActivate, onClose, panelRef, statio
       },
       onPointerLeave: () => {
         if (hovered.current === id) hovered.current = null;
+        // Uscire dall'area edificio chiude la scheda, con un breve ponte
+        // per attraversare fino al pannello: entrarci annulla la chiusura,
+        // uscire da qualsiasi bordo del pannello la richiude (sotto).
+        if (activeRef.current === id) {
+          clearClose();
+          closeTimer.current = window.setTimeout(onClose, 150);
+        }
       }
     }),
     panelProps: {
@@ -93,6 +100,13 @@ export function useHoverIntent({ activeId, onActivate, onClose, panelRef, statio
         clearClose();
         hovered.current = null;
         clearTimer();
+      },
+      onPointerLeave: () => {
+        // Uscire dal perimetro della scheda (superiore, inferiore,
+        // sinistro o destro) la chiude; il ponte copre il rientro
+        // immediato sulla voce edificio senza flicker.
+        clearClose();
+        closeTimer.current = window.setTimeout(onClose, 150);
       }
     },
     containerProps: {

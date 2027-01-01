@@ -186,8 +186,20 @@ export default function MapPage() {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setHoverCard(null);
     };
+    // Tap/click fuori dalla scheda la chiude (mobile incluso): dentro
+    // scheda o sulla voce edificio non chiude, ci pensano hover e azioni.
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      if (target && hoverPanelRef.current?.contains(target)) return;
+      if (target instanceof Element && target.closest('.map-list__item')) return;
+      setHoverCard(null);
+    };
     document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('pointerdown', onPointerDown);
+    };
   }, [hoverCard]);
 
   const buildings = buildingsQuery.data ?? EMPTY_BUILDINGS;
@@ -491,7 +503,7 @@ export default function MapPage() {
                             }
                           }}
                         >
-                          <Popup>
+                          <Popup closeButton autoClose closeOnEscapeKey>
                             <div className="map-popup">
                               <strong className="map-popup__title">{row.building.name}</strong>
                               <div className="map-popup__meta">
