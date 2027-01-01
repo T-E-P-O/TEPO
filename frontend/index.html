@@ -3,12 +3,71 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>TEPO — Decision Support System per l'efficienza energetica degli edifici comunali di Trento</title>
     <meta
       name="description"
-      content="TEPO — Trento Energy Portfolio Optimizer. Sistema di supporto alla decisione per portafogli di efficientamento energetico sugli edifici comunali. Dataset DEMO sintetico."
+      content="TEPO (Trento Energy Portfolio Optimizer) aiuta il Comune di Trento a scegliere portafogli di interventi di efficientamento energetico con ottimizzazione CP-SAT e motivazioni verificabili. Demo con dati sintetici, nessun dato reale."
     />
-    <meta name="theme-color" content="#17191c" />
-    <title>TEPO — Trento Energy Portfolio Optimizer</title>
+    <!-- Decisione #69, opzione A: la demo gira su dati sintetici in attesa di
+         autorizzazione sui dati reali, quindi non va indicizzata come prodotto
+         reale. "follow" lascia seguire i link a repo e deliverable.
+         robots.txt resta permissivo proprio perche' i crawler leggano questo meta. -->
+    <meta name="robots" content="noindex, follow" />
+    <link rel="canonical" href="https://tepo.onrender.com/" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f3f1ea" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1013" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="TEPO" />
+    <meta property="og:locale" content="it_IT" />
+    <meta
+      property="og:title"
+      content="TEPO — Decision Support System per l'efficienza energetica degli edifici comunali di Trento"
+    />
+    <meta
+      property="og:description"
+      content="L'AI propone. L'utente confronta. Il Comune decide. Demo pubblica con dataset sintetico: nessun dato reale del Comune di Trento."
+    />
+    <meta property="og:url" content="https://tepo.onrender.com/" />
+    <meta property="og:image" content="https://tepo.onrender.com/logo/logo-mark-512.png" />
+    <meta property="og:image:width" content="512" />
+    <meta property="og:image:height" content="512" />
+    <meta property="og:image:alt" content="Marchio TEPO" />
+    <meta name="twitter:card" content="summary" />
+    <meta
+      name="twitter:title"
+      content="TEPO — Decision Support System per l'efficienza energetica degli edifici comunali di Trento"
+    />
+    <meta
+      name="twitter:description"
+      content="L'AI propone. L'utente confronta. Il Comune decide. Demo pubblica con dataset sintetico: nessun dato reale del Comune di Trento."
+    />
+    <meta name="twitter:image" content="https://tepo.onrender.com/logo/logo-mark-512.png" />
+    <meta name="twitter:image:alt" content="Marchio TEPO" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "TEPO — Trento Energy Portfolio Optimizer",
+        "alternateName": "TEPO",
+        "description": "Decision Support System per la selezione di portafogli di interventi di efficientamento energetico sul patrimonio edilizio del Comune di Trento. L'AI propone. L'utente confronta. Il Comune decide. La demo pubblica usa un dataset sintetico, senza dati reali del Comune.",
+        "url": "https://tepo.onrender.com/",
+        "codeRepository": "https://github.com/T-E-P-O/TEPO",
+        "applicationCategory": "BusinessApplication",
+        "operatingSystem": "Web",
+        "inLanguage": "it",
+        "license": "https://github.com/T-E-P-O/TEPO/blob/main/LICENSE",
+        "author": [
+          { "@type": "Person", "name": "Mirco Negri" },
+          { "@type": "Person", "name": "Gabriele Duca" },
+          { "@type": "Person", "name": "Riccardo Scheda" }
+        ],
+        "publisher": {
+          "@type": "Organization",
+          "name": "T-E-P-O (team T14)",
+          "url": "https://github.com/T-E-P-O"
+        }
+      }
+    </script>
     <link rel="icon" type="image/png" sizes="32x32" href="/logo/logo-mark-32.png" />
     <link rel="apple-touch-icon" sizes="128x128" href="/logo/logo-mark-128.png" />
     <link rel="icon" type="image/png" sizes="512x512" href="/logo/logo-mark-512.png" />
@@ -47,6 +106,31 @@
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <main>
+        <h1>TEPO — Trento Energy Portfolio Optimizer</h1>
+        <p>
+          TEPO è un Decision Support System per la selezione di portafogli di
+          interventi di efficientamento energetico sugli edifici comunali di
+          Trento, sviluppato dal team T14 (Mirco Negri, Gabriele Duca, Riccardo
+          Scheda) per il corso di Ingegneria del Software dell'Università degli
+          Studi di Trento. L'AI propone. L'utente confronta. Il Comune decide.
+        </p>
+        <p>
+          Questa demo pubblica usa un dataset sintetico (100 edifici e 300
+          interventi fittizi): nessun dato reale del Comune di Trento è incluso.
+          L'applicazione interattiva richiede JavaScript.
+        </p>
+        <ul>
+          <li><a href="https://github.com/T-E-P-O/TEPO">Codice sorgente e README</a></li>
+          <li><a href="https://github.com/T-E-P-O/D1">Deliverable D1</a></li>
+          <li><a href="https://github.com/T-E-P-O/D2">Deliverable D2</a></li>
+          <li><a href="https://github.com/T-E-P-O/D3">Deliverable D3</a></li>
+          <li><a href="https://t-e-p-o.github.io/challenge-video/">Sito vetrina challenge</a></li>
+          <li><a href="/accessibilita.html">Dichiarazione di accessibilità</a></li>
+        </ul>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
