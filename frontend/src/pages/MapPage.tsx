@@ -41,7 +41,23 @@ import { useContextActions } from '../hooks/useContextActions';
 import { useHoverIntent } from '../lib/hoverIntent';
 import '../styles/pages/map.css';
 
-function MapController({ selectedBuilding }: { selectedBuilding: Building | null }) {
+// Richiesta esplicita di centratura, separata dalla selezione: il nonce
+// cresce a ogni attivazione, così centrare di nuovo lo stesso edificio
+// (già selezionato, dopo pan/zoom manuali) sposta comunque la vista.
+// Legarla al cambio di selezione rendeva «Centra sulla mappa» senza
+// effetto proprio quando serviva: edificio già selezionato, vista altrove.
+export interface FocusRequest {
+  buildingId: string;
+  nonce: number;
+}
+
+function MapController({
+  focusBuilding,
+  focusNonce
+}: {
+  focusBuilding: Building | null;
+  focusNonce: number;
+}) {
   const map = useMap();
 
   useEffect(() => {
@@ -58,15 +74,20 @@ function MapController({ selectedBuilding }: { selectedBuilding: Building | null
 
   useEffect(() => {
     if (
-      selectedBuilding &&
-      Number.isFinite(selectedBuilding.latitude) &&
-      Number.isFinite(selectedBuilding.longitude)
+      !focusBuilding ||
+      !Number.isFinite(focusBuilding.latitude) ||
+      !Number.isFinite(focusBuilding.longitude)
     ) {
-      map.flyTo([selectedBuilding.latitude, selectedBuilding.longitude], Math.max(map.getZoom(), 15), {
-        duration: 0.6
-      });
+      return;
     }
-  }, [selectedBuilding, map]);
+    const center: [number, number] = [focusBuilding.latitude, focusBuilding.longitude];
+    const zoom = Math.max(map.getZoom(), 15);
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      map.setView(center, zoom);
+    } else {
+      map.flyTo(center, zoom, { duration: 0.6 });
+    }
+  }, [focusBuilding, focusNonce, map]);
   return null;
 }
 
@@ -102,6 +123,12 @@ export default function MapPage() {
   const [searchParams] = useSearchParams();
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(searchParams.get('building'));
+  // Arrivo da «Mostra sulla mappa» di un'altra pagina (?building=<id>):
+  // la centratura iniziale è già una richiesta, parte quando i dati arrivano.
+  const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(() => {
+    const buildingId = searchParams.get('building');
+    return buildingId ? { buildingId, nonce: 0 } : null;
+  });
   const [menu, setMenu] = useState<ContextMenuState | null>(null);
   const [stateFilter, setStateFilter] = useState<BuildingState | 'all'>('all');
   const [baseLayer, setBaseLayer] = useState<MapBaseLayer>(() =>
@@ -245,6 +272,11 @@ export default function MapPage() {
     [rows, selectedId]
   );
 
+  const focusBuilding = useMemo(
+    () => rows.find((row) => row.building.id === focusRequest?.buildingId)?.building ?? null,
+    [rows, focusRequest]
+  );
+
   const center = useMemo<[number, number]>(() => {
     if (rows.length === 0) return DEFAULT_CENTER;
     const latitude =
@@ -277,7 +309,7 @@ export default function MapPage() {
         }
       ).map((item) =>
         item.id === 'mappa'
-          ? { ...item, onSelect: () => selectBuilding(row.building.id) }
+          ? { ...item, onSelect: () => centerBuilding(row.building.id) }
           : item
       )
     });
@@ -288,6 +320,16 @@ export default function MapPage() {
     if (node && typeof node.scrollIntoView === 'function') {
       node.scrollIntoView({ block: 'nearest' });
     }
+  };
+
+  // Selezione + centratura esplicita: ogni chiamata sposta la vista,
+  // anche sullo stesso edificio già selezionato.
+  const centerBuilding = (buildingId: string) => {
+    selectBuilding(buildingId);
+    setFocusRequest((previous) => ({
+      buildingId,
+      nonce: (previous?.nonce ?? 0) + 1
+    }));
   };
 
   return (
@@ -413,7 +455,10 @@ export default function MapPage() {
                         maxZoom={19}
                       />
                     )}
-                    <MapController selectedBuilding={selectedRow?.building ?? null} />
+                    <MapController
+                      focusBuilding={focusBuilding}
+                      focusNonce={focusRequest?.nonce ?? 0}
+                    />
                     {rows
                       .filter((row) => stateFilter === 'all' || row.state === stateFilter)
                       .map((row) => {
@@ -584,7 +629,7 @@ export default function MapPage() {
                           className={`map-list__item${isSelected ? ' is-selected' : ''}`}
                           aria-pressed={isSelected}
                           {...hoverIntent.triggerProps(row.building.id)}
-                          onClick={() => selectBuilding(row.building.id)}
+                          onClick={() => centerBuilding(row.building.id)}
                           ref={(node) => {
                             if (node) listRefs.current.set(row.building.id, node);
                             else listRefs.current.delete(row.building.id);
@@ -640,10 +685,18 @@ export default function MapPage() {
       {hoverCard && (() => {
         const row = rows.find((r) => r.building.id === hoverCard.id);
         if (!row) return null;
+        // Come nel menu contestuale: «Centra sulla mappa» centra davvero.
+        // L'azione condivisa naviga a /map?building=<id>, ma siamo già
+        // sulla mappa e il parametro si legge solo al primo caricamento:
+        // da anteprima non succedeva nulla.
         const items = buildingItems(
           row.building,
           (optionsByBuilding.get(row.building.id) ?? []).map((option) => option.id),
           { detailLabel: 'Dettaglio edificio', mapLabel: 'Centra sulla mappa', onDetail: () => selectBuilding(row.building.id) }
+        ).map((item) =>
+          item.id === 'mappa'
+            ? { ...item, onSelect: () => centerBuilding(row.building.id) }
+            : item
         );
         return (
           <div
