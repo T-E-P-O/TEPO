@@ -1,6 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import Dashboard from './pages/Dashboard';
 import MapPage from './pages/MapPage';
 import BuildingsPage from './pages/BuildingsPage';
@@ -44,6 +44,12 @@ function App() {
             <Route path="/assistente-ai" element={<AiAssistantPage />} />
             <Route path="/ai-assistant" element={<AiAssistantPage />} />
             <Route path="/ai-settings" element={<AiSettingsPage />} />
+            <Route path="/mappa" element={<Navigate to="/map" replace />} />
+            <Route path="/edifici" element={<Navigate to="/buildings" replace />} />
+            <Route path="/interventi" element={<Navigate to="/interventions" replace />} />
+            <Route path="/risultato" element={<Navigate to="/result" replace />} />
+            <Route path="/confronto" element={<Navigate to="/compare" replace />} />
+            <Route path="/sensibilita" element={<Navigate to="/sensitivity" replace />} />
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </AppShell>
