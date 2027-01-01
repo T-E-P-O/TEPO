@@ -6,6 +6,13 @@ import type { Theme } from '../../hooks/useTheme';
 // Leaflet: Leaflet resta padrone di pan, zoom, marcatori, popup e menu;
 // la mappa Google segue centro e zoom e mostra la sua attribuzione.
 // Niente tile Google fuori dall'API: non è consentito dai termini Google.
+//
+// Allineamento: il contenitore Google vive nel tile pane di Leaflet, non
+// fuori dal map pane. Così il pan (transform del map pane) sposta base e
+// marcatori insieme, e durante l'animazione di zoom il contenitore riceve
+// la stessa transform translate+scale dei layer tile (evento zoomanim):
+// sincronizzare solo centro/zoom intero a eventi move/zoom lasciava i
+// cerchi sfalsati rispetto alla base per tutta l'animazione.
 
 type GoogleMapsApi = {
   Map: new (element: HTMLElement, options: Record<string, unknown>) => {
@@ -81,6 +88,30 @@ const GOOGLE_DARK_STYLES = [
   { featureType: 'water', elementType: 'labels.text.stroke', stylers: [{ color: '#17263c' }] }
 ];
 
+type LayerPoint = { x: number; y: number };
+type ZoomAnimMap = {
+  getBounds: () => unknown;
+  getZoomScale: (toZoom: number) => number;
+  _latLngBoundsToNewLayerBounds: (
+    bounds: unknown,
+    zoom: number,
+    center: { lat: number; lng: number }
+  ) => { min: LayerPoint };
+};
+
+// Transform del contenitore Google durante l'animazione di zoom: stessa
+// formula dei layer immagine/tile di Leaflet (offset del nuovo layer
+// bounds + scala), origine in alto a sinistra.
+export function googleZoomTransform(
+  map: ZoomAnimMap,
+  center: { lat: number; lng: number },
+  zoom: number
+): string {
+  const offset = map._latLngBoundsToNewLayerBounds(map.getBounds(), zoom, center).min;
+  const scale = map.getZoomScale(zoom);
+  return `translate3d(${offset.x}px, ${offset.y}px, 0) scale(${scale})`;
+}
+
 export function GoogleBaseLayer({
   apiKey,
   theme,
@@ -98,17 +129,50 @@ export function GoogleBaseLayer({
     let googleMap: InstanceType<GoogleMapsApi['Map']> | null = null;
     let mapsApi: GoogleMapsApi | null = null;
 
-    const sync = () => {
-      if (!googleMap) return;
+    let zoomAnimating = false;
+    let lastSize = '';
+
+    // A riposo: contenitore grande quanto il viewport, posizionato sul
+    // layer point dell'angolo in alto a sinistra, Google su centro/zoom
+    // correnti. La posizione è in coordinate layer: il pan la sposta
+    // insieme ai marcatori senza bisogno di risincronizzare.
+    const rest = () => {
+      if (!googleMap || !container) return;
+      const size = map.getSize();
+      const sizeKey = `${size.x}x${size.y}`;
+      if (sizeKey !== lastSize) {
+        lastSize = sizeKey;
+        container.style.width = `${size.x}px`;
+        container.style.height = `${size.y}px`;
+        if (mapsApi) mapsApi.event.trigger(googleMap, 'resize');
+      }
+      const pos = map.containerPointToLayerPoint([0, 0]);
+      container.style.transform = `translate3d(${pos.x}px, ${pos.y}px, 0)`;
       const center = map.getCenter();
       googleMap.setCenter({ lat: center.lat, lng: center.lng });
       googleMap.setZoom(map.getZoom());
     };
-    const onResize = () => {
-      if (googleMap && mapsApi) {
-        mapsApi.event.trigger(googleMap, 'resize');
-        sync();
-      }
+    // Animazione di zoom (rotella, doppio click, pinch): stessa transform
+    // dei layer tile, niente setCenter/setZoom che farebbero saltare la base.
+    const onZoomAnim = (event: { center: { lat: number; lng: number }; zoom: number }) => {
+      if (!container) return;
+      zoomAnimating = true;
+      container.style.transform = googleZoomTransform(
+        map as unknown as ZoomAnimMap,
+        event.center,
+        event.zoom
+      );
+    };
+    const onZoomEnd = () => {
+      zoomAnimating = false;
+      rest();
+    };
+    const onMove = () => {
+      // Pan a zoom intero: il pane sposta già base e marcatori insieme,
+      // si risincronizza a moveend. Zoom frazionario (flyTo di
+      // «Centra sulla mappa»): nessun zoomanim, si segue frame per frame.
+      if (zoomAnimating) return;
+      if (!Number.isInteger(map.getZoom())) rest();
     };
 
     loadGoogleMaps(apiKey)
@@ -116,9 +180,9 @@ export function GoogleBaseLayer({
         if (cancelled) return;
         mapsApi = api;
         container = document.createElement('div');
-        container.className = 'google-base-layer';
+        container.className = 'google-base-layer leaflet-zoom-animated';
         container.setAttribute('aria-hidden', 'true');
-        map.getContainer().appendChild(container);
+        map.getPanes().tilePane.appendChild(container);
         const center = map.getCenter();
         googleMap = new api.Map(container, {
           center: { lat: center.lat, lng: center.lng },
@@ -129,8 +193,11 @@ export function GoogleBaseLayer({
           clickableIcons: false,
           styles: theme === 'dark' ? GOOGLE_DARK_STYLES : undefined
         });
-        map.on('move zoom moveend zoomend', sync);
-        map.on('resize', onResize);
+        rest();
+        map.on('zoomanim', onZoomAnim);
+        map.on('zoomend', onZoomEnd);
+        map.on('move', onMove);
+        map.on('moveend resize', rest);
       })
       .catch(() => {
         if (!cancelled) onError();
@@ -138,8 +205,10 @@ export function GoogleBaseLayer({
 
     return () => {
       cancelled = true;
-      map.off('move zoom moveend zoomend', sync);
-      map.off('resize', onResize);
+      map.off('zoomanim', onZoomAnim);
+      map.off('zoomend', onZoomEnd);
+      map.off('move', onMove);
+      map.off('moveend resize', rest);
       if (googleMap && mapsApi) mapsApi.event.clearInstanceListeners(googleMap);
       container?.remove();
     };
