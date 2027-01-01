@@ -138,18 +138,18 @@ export default function MapPage() {
       ? 'google'
       : 'osm'
   );
-  const [googleFailed, setGoogleFailed] = useState(false);
+  const [googleError, setGoogleError] = useState<string | null>(null);
   const chooseBaseLayer = (layer: MapBaseLayer) => {
     setBaseLayer(layer);
-    if (layer === 'google') setGoogleFailed(false);
+    if (layer === 'google') setGoogleError(null);
     try {
       window.localStorage.setItem('tepo:map-layer', layer);
     } catch {
       // localStorage può essere negato: la scelta vale per la sessione.
     }
   };
-  const onGoogleError = useCallback(() => {
-    setGoogleFailed(true);
+  const onGoogleError = useCallback((reason: string) => {
+    setGoogleError(reason);
     setBaseLayer('osm');
   }, []);
   const { buildingItems } = useContextActions();
@@ -429,11 +429,10 @@ export default function MapPage() {
                   </button>
                 </div>
               )}
-              {googleFailed && (
+              {googleError && (
                 <div className="map-layer-notice">
                   <Notice tone="warn" title="Google Maps non disponibile">
-                    Caricamento fallito o chiave rifiutata: è mostrato il livello
-                    OpenStreetMap.
+                    {googleError}. È mostrato il livello OpenStreetMap.
                   </Notice>
                 </div>
               )}

@@ -17,7 +17,11 @@ public class SecurityHeadersFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                     FilterChain chain) throws ServletException, IOException {
         response.setHeader("X-Content-Type-Options", "nosniff");
-        response.setHeader("Referrer-Policy", "same-origin");
+        // strict-origin-when-cross-origin: alle tile OSM/CARTO arriva solo
+        // l'origine (https://tepo.onrender.com), mai percorso o query. Con
+        // same-origin il referrer cross-origin era assente e OSM serviva
+        // la tile "Access blocked" per violazione della tile usage policy.
+        response.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
         response.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
         // Host mappa consentiti in modo mirato: tile OSM e CARTO (tema Scuro)
         // come immagini; Maps JavaScript API richiede script, immagini e
