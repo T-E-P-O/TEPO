@@ -204,6 +204,34 @@ describe('AiAssistantPage', () => {
     expect(chat?.body).toContain('"runId":"run-1"');
   });
 
+  it('errore provider: alert accessibile e messaggio ripristinato', async () => {
+    stub((url) => {
+      if (url.includes('/api/ai/chat')) {
+        return Promise.resolve({
+          ok: false,
+          status: 429,
+          json: () =>
+            Promise.resolve({ detail: 'Limite di richieste AI raggiunto: riprova tra un minuto.' }),
+          text: () =>
+            Promise.resolve(
+              JSON.stringify({
+                detail: 'Limite di richieste AI raggiunto: riprova tra un minuto.'
+              })
+            )
+        });
+      }
+      return baseHandler(null)(url);
+    });
+    renderPage();
+    await waitFor(() => expect(screen.getByText(/LLM attivo/)).toBeInTheDocument());
+    const input = screen.getByLabelText(/^Messaggio/);
+    await userEvent.type(input, 'ciao');
+    await userEvent.click(screen.getByRole('button', { name: /^Invia$/ }));
+    await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
+    expect(input).toHaveValue('ciao');
+    expect(screen.getByLabelText(/Risultato da spiegare/)).toBeInTheDocument();
+  });
+
   it('trabocchetto: rifiuto conversazionale senza scheda', async () => {
     stub(
       baseHandler({

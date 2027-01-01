@@ -11,13 +11,15 @@ describe('navigazione e scroll', () => {
     expect(structure).toContain('.rail__link:hover {\n  color: var(--text-secondary);\n  background: transparent;');
   });
 
-  it('selezionata arancione evidente, testo leggibile, indicatore in primo piano', () => {
+  it('selezionata arancione trasparente tenue con linea, testo leggibile, indicatore in primo piano', () => {
     const indicator = structure.match(/\.rail__indicator \{([^}]*)\}/)?.[1] ?? '';
-    expect(indicator).toContain('background: var(--accent);');
+    expect(indicator).toContain('background: color-mix(in srgb, var(--accent) 16%, transparent);');
+    expect(indicator).toContain('border-bottom: 2px solid var(--accent);');
+    expect(indicator).not.toContain('background: var(--accent);');
     expect(indicator).toContain('z-index: 2;');
     expect(indicator).not.toContain('width var(--dur-3)');
     const active = structure.match(/\.rail__link\.is-active \{([^}]*)\}/)?.[1] ?? '';
-    expect(active).toContain('color: var(--on-accent);');
+    expect(active).toContain('color: var(--text-primary);');
   });
 
   it('mobile: nomi sempre leggibili, niente maschera o annebbiamento', () => {
@@ -31,5 +33,7 @@ describe('navigazione e scroll', () => {
     expect(structure).not.toContain('transition: font-size');
     expect(responsive).toContain('.page-head {\n    position: static;');
     expect(base).not.toContain('text-rendering: optimizeLegibility;');
+    expect(responsive).toContain('--header-compact');
+    expect(responsive).toContain('will-change: transform;');
   });
 });
