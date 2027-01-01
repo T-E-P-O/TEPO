@@ -73,10 +73,24 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [location.pathname, navIndex]);
 
   // Intestazione compatta allo scroll: titolo e azioni restano visibili.
+  // Lettura coalesciata in rAF e classe toccata solo al cambio di stato:
+  // nessun lavoro per-evento durante lo scroll su telefono.
   useEffect(() => {
-    const onScroll = () =>
-      document.documentElement.classList.toggle('scrolled', window.scrollY > 140);
-    onScroll();
+    let queued = false;
+    let scrolled = window.scrollY > 140;
+    document.documentElement.classList.toggle('scrolled', scrolled);
+    const onScroll = () => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => {
+        queued = false;
+        const next = window.scrollY > 140;
+        if (next !== scrolled) {
+          scrolled = next;
+          document.documentElement.classList.toggle('scrolled', next);
+        }
+      });
+    };
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
