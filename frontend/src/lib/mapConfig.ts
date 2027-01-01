@@ -41,10 +41,10 @@ export const STATE_PATH: Record<
   BuildingState,
   { fillOpacity: number; weight: number; dashArray?: string }
 > = {
-  selected: { fillOpacity: 0.55, weight: 2.5 },
-  mixed: { fillOpacity: 0.45, weight: 2.5, dashArray: '8 3' },
-  excluded: { fillOpacity: 0.22, weight: 2.5, dashArray: '3 2' },
-  'not-evaluated': { fillOpacity: 0.15, weight: 2, dashArray: '2 3' }
+  selected: { fillOpacity: 0.82, weight: 3 },
+  mixed: { fillOpacity: 0.78, weight: 3, dashArray: '8 3' },
+  excluded: { fillOpacity: 0.68, weight: 3, dashArray: '3 2' },
+  'not-evaluated': { fillOpacity: 0.58, weight: 3, dashArray: '2 3' }
 };
 
 export const CARTO_KEY = (import.meta as unknown as { env?: Record<string, string> }).env
@@ -104,9 +104,16 @@ export type BuildingRow = {
 };
 
 export function markerRadius(sizingCents: number, maxCents: number): number {
-  if (sizingCents <= 0 || maxCents <= 0) return 5;
+  if (sizingCents <= 0 || maxCents <= 0) return 7;
   const ratio = Math.min(1, sizingCents / maxCents);
-  return 5 + 8 * Math.sqrt(ratio);
+  return 7 + 7 * Math.sqrt(ratio);
+}
+
+// Raggio schermo per zoom: a zoom città più piccolo ma mai sotto 4px,
+// da zoom 14 in su stabile (mai enorme a zoom alto).
+export function markerRadiusAtZoom(baseRadius: number, zoom: number): number {
+  const scaled = baseRadius * Math.pow(2, (Math.min(zoom, 14) - 14) / 2);
+  return Math.min(14, Math.max(4, scaled));
 }
 
 export function interventionState(
