@@ -72,23 +72,31 @@ export function AppShell({ children }: { children: ReactNode }) {
     previousNavIndex.current = navIndex;
   }, [location.pathname, navIndex]);
 
-  // Intestazione compatta allo scroll: titolo e azioni restano visibili.
-  // Lettura coalesciata in rAF e classe toccata solo al cambio di stato:
-  // nessun lavoro per-evento durante lo scroll su telefono.
+  // Compattazione scroll-linked graduale: progresso 0..1 proporzionale
+  // allo scroll, consumato solo da transform/opacity (spazio ancorato,
+  // niente layout). rAF coalesciato; reduced-motion: stato finale subito.
   useEffect(() => {
     let queued = false;
-    let scrolled = window.scrollY > 140;
-    document.documentElement.classList.toggle('scrolled', scrolled);
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const apply = () => {
+      const progress = reduced
+        ? window.scrollY > 0
+          ? 1
+          : 0
+        : Math.min(1, Math.max(0, window.scrollY / 160));
+      document.documentElement.style.setProperty(
+        '--header-compact',
+        progress.toFixed(3)
+      );
+      document.documentElement.classList.toggle('scrolled', window.scrollY > 140);
+    };
+    apply();
     const onScroll = () => {
       if (queued) return;
       queued = true;
       requestAnimationFrame(() => {
         queued = false;
-        const next = window.scrollY > 140;
-        if (next !== scrolled) {
-          scrolled = next;
-          document.documentElement.classList.toggle('scrolled', next);
-        }
+        apply();
       });
     };
     window.addEventListener('scroll', onScroll, { passive: true });

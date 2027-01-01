@@ -14,11 +14,23 @@ import type { Theme } from '../../hooks/useTheme';
 // sincronizzare solo centro/zoom intero a eventi move/zoom lasciava i
 // cerchi sfalsati rispetto alla base per tutta l'animazione.
 
-type GoogleMapsApi = {
+export type GoogleMapsApi = {
   Map: new (element: HTMLElement, options: Record<string, unknown>) => {
     setCenter: (center: { lat: number; lng: number }) => void;
     setZoom: (zoom: number) => void;
+    getZoom: () => number;
+    panTo: (center: { lat: number; lng: number }) => void;
     setOptions: (options: Record<string, unknown>) => void;
+  };
+  Circle: new (options: Record<string, unknown>) => {
+    setMap: (map: unknown) => void;
+    addListener: (event: string, handler: (event: unknown) => void) => void;
+  };
+  InfoWindow: new (options?: Record<string, unknown>) => {
+    setContent: (content: Node | string) => void;
+    setPosition: (position: { lat: number; lng: number }) => void;
+    open: (options: { map: unknown }) => void;
+    close: () => void;
   };
   event: {
     trigger: (instance: unknown, eventName: string) => void;
@@ -84,7 +96,7 @@ export function loadGoogleMaps(apiKey: string, timeoutMs = 12_000): Promise<Goog
 }
 
 // Stile scuro ufficiale Google (versione compatta), per il tema Scuro.
-const GOOGLE_DARK_STYLES = [
+export const GOOGLE_DARK_STYLES = [
   { elementType: 'geometry', stylers: [{ color: '#242f3e' }] },
   { elementType: 'labels.text.stroke', stylers: [{ color: '#242f3e' }] },
   { elementType: 'labels.text.fill', stylers: [{ color: '#746855' }] },

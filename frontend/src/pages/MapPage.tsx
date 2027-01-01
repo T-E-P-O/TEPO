@@ -19,7 +19,7 @@ import {
 } from '../components/ui/primitives';
 import { Icon } from '../components/ui/Icon';
 import { BuildingDetails } from '../components/map/BuildingDetails';
-import { GoogleBaseLayer } from '../components/map/GoogleBaseLayer';
+import { GoogleNativeMap } from '../components/map/GoogleNativeMap';
 import {
   DEFAULT_CENTER,
   GOOGLE_MAPS_KEY,
@@ -443,6 +443,21 @@ export default function MapPage() {
                   <EmptyState title="Nessun edificio da mostrare">
                     Il catalogo demo non contiene edifici georeferenziati.
                   </EmptyState>
+                ) : baseLayer === 'google' && GOOGLE_MAPS_KEY ? (
+                  <GoogleNativeMap
+                    apiKey={GOOGLE_MAPS_KEY}
+                    theme={theme}
+                    rows={rows.filter(
+                      (row) => stateFilter === 'all' || row.state === stateFilter
+                    )}
+                    maxSizingCents={maxSizingCents}
+                    center={center}
+                    focusBuildingId={focusRequest?.buildingId ?? null}
+                    focusNonce={focusRequest?.nonce ?? 0}
+                    onError={onGoogleError}
+                    onSelect={selectBuilding}
+                    onMenu={(row, x, y) => openBuildingMenu(row, x, y, null)}
+                  />
                 ) : (
                   <MapContainer
                     center={center}
@@ -453,21 +468,13 @@ export default function MapPage() {
                     className="map-canvas__leaflet"
                     style={{ height: "100%", width: "100%", minHeight: "520px" }}
                   >
-                    {baseLayer === 'google' && GOOGLE_MAPS_KEY ? (
-                      <GoogleBaseLayer
-                        apiKey={GOOGLE_MAPS_KEY}
-                        theme={theme}
-                        onError={onGoogleError}
-                      />
-                    ) : (
-                      <TileLayer
-                        key={`tile-${theme}`}
-                        url={tiles.url}
-                        attribution={tiles.attribution}
-                        className={tiles.className}
-                        maxZoom={19}
-                      />
-                    )}
+                    <TileLayer
+                      key={`tile-${theme}`}
+                      url={tiles.url}
+                      attribution={tiles.attribution}
+                      className={tiles.className}
+                      maxZoom={19}
+                    />
                     <MapController
                       focusBuilding={focusBuilding}
                       focusNonce={focusRequest?.nonce ?? 0}

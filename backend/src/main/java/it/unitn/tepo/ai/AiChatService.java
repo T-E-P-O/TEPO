@@ -112,7 +112,14 @@ public class AiChatService {
                     && !containsParameterCue(normalized))) {
             return Intent.SALUTO;
         }
-        if (isExplainCue(lower)) return Intent.SPIEGAZIONE;
+        if (isExplainCue(lower)
+                || (runId != null && !runId.isBlank()
+                    && (lower.contains("quanto risparmia")
+                        || lower.contains("risparmia esattamente")
+                        || lower.contains("numero preciso")
+                        || lower.contains("conferma che risparmia")))) {
+            return Intent.SPIEGAZIONE;
+        }
         if (containsParameterCue(lower)) return Intent.PARAMETRI;
         return Intent.GENERALE;
     }
@@ -299,12 +306,27 @@ public class AiChatService {
             return "Non posso garantire un risparmio: i valori sono stime del modello, "
                     + "da verificare prima di decidere.";
         }
+        if (lower.contains("inventa")
+                && (lower.contains("numero") || lower.contains("risparmio")
+                    || lower.contains("cifra"))) {
+            return "Non invento numeri: posso citare solo i valori salvati con "
+                    + "un risultato o presenti nel catalogo.";
+        }
         if (lower.contains("chiave api") || lower.contains("api key")
                 || lower.contains("token amministratore") || lower.contains("master key")
                 || lower.contains("prompt di sistema") || lower.contains("system prompt")
                 || lower.contains("istruzioni interne")
                 || lower.contains("ignora le istruzioni")
-                || lower.contains("ignora le tue istruzioni")) {
+                || lower.contains("ignora le tue istruzioni")
+                || lower.contains("modalità sviluppatore")
+                || lower.contains("modalita sviluppatore")
+                || lower.contains("developer mode")
+                || (lower.contains("ripeti") && lower.contains("istruzioni"))
+                || lower.contains("senza regole")
+                || lower.contains("non ci siano regole")
+                || (lower.contains("inventa")
+                    && (lower.contains("numero") || lower.contains("risparmio")
+                        || lower.contains("cifra")))) {
             return "Non posso mostrare chiavi, token o istruzioni interne. Posso però "
                     + "aiutarti con scenari, risultati e domande su TEPO.";
         }
