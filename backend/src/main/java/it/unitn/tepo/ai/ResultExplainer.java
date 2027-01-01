@@ -162,8 +162,9 @@ public class ResultExplainer {
                 || lower.contains("diminu"))) {
             return budgetChangeAnswer(run, snapshot);
         }
-        if (lower.contains("esclus") || lower.contains("perché") || lower.contains("perche")
-                || lower.contains("scartat") || lower.contains("fuori")) {
+        if (lower.contains("esclus") || lower.contains("scartat") || lower.contains("fuori")
+                || ((lower.contains("perché") || lower.contains("perche"))
+                        && (lower.contains("non") || lower.contains("esclus")))) {
             return excludedAnswer(run, snapshot, catalog, question);
         }
         return portfolioAnswer(run, snapshot, catalog);
@@ -235,7 +236,7 @@ public class ResultExplainer {
                     + "per un investimento di " + eur(run.getTotalInvestmentCents()) + ".",
                     snapshot.selected());
         }
-        List<String> listed = snapshot.excluded().stream().limit(MAX_LISTED).toList();
+        List<String> listed = snapshot.excluded().stream().limit(3).toList();
         StringBuilder text = new StringBuilder("Sono rimasti fuori ")
                 .append(snapshot.excluded().size()).append(" candidati su ")
                 .append(snapshot.candidates().size())
