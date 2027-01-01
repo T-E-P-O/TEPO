@@ -75,3 +75,45 @@ describe('hook hover intent', () => {
     expect(screen.queryByTestId('panel')).toBeNull();
   });
 });
+
+describe('chiusura scheda edificio', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    window.matchMedia = vi.fn().mockReturnValue({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() });
+    Element.prototype.getBoundingClientRect = () =>
+      ({ ...rect, width: 260, height: 160, x: 300, y: 100, toJSON: () => ({}) }) as DOMRect;
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('uscire dal perimetro della scheda la chiude', () => {
+    render(<Harness />);
+    fireEvent.pointerEnter(screen.getByText('A'), { clientX: 100, clientY: 300 });
+    fireEvent.pointerEnter(screen.getByTestId('panel'));
+    fireEvent.pointerLeave(screen.getByTestId('panel'));
+    act(() => vi.advanceTimersByTime(200));
+    expect(screen.queryByTestId('panel')).toBeNull();
+  });
+
+  it('uscire dalla voce senza entrare nella scheda la chiude', () => {
+    render(<Harness />);
+    fireEvent.pointerEnter(screen.getByText('A'), { clientX: 100, clientY: 300 });
+    fireEvent.pointerLeave(screen.getByText('A'));
+    act(() => vi.advanceTimersByTime(200));
+    expect(screen.queryByTestId('panel')).toBeNull();
+  });
+
+  it('attraversare voce-scheda e rientrare non chiude (niente flicker)', () => {
+    render(<Harness />);
+    fireEvent.pointerEnter(screen.getByText('A'), { clientX: 100, clientY: 300 });
+    fireEvent.pointerLeave(screen.getByText('A'));
+    act(() => vi.advanceTimersByTime(80));
+    fireEvent.pointerEnter(screen.getByTestId('panel'));
+    act(() => vi.advanceTimersByTime(300));
+    expect(screen.getByTestId('panel')).toBeDefined();
+    fireEvent.pointerLeave(screen.getByTestId('panel'));
+    act(() => vi.advanceTimersByTime(80));
+    fireEvent.pointerEnter(screen.getByText('A'), { clientX: 100, clientY: 300 });
+    act(() => vi.advanceTimersByTime(300));
+    expect(screen.getByTestId('panel')).toBeDefined();
+  });
+});
