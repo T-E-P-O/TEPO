@@ -120,7 +120,7 @@
   }
 
   .rail__link.is-active {
-    color: var(--on-accent);
+    color: var(--text-primary);
   }
 
   /* Terzo sticky (intestazione pagina) fuori su mobile: restano fascia
@@ -135,7 +135,7 @@
   }
 
   .rail__link.is-active:hover {
-    color: var(--on-accent);
+    color: var(--text-primary);
   }
 
   .rail__indicator {
@@ -182,6 +182,32 @@
 
   .readout__label {
     font-size: 8px;
+  }
+
+  /* Compattazione graduale ancorata: altezze invariate, solo
+     transform/opacity guidati da --header-compact (0..1). */
+  .band__brand,
+  .band__actions,
+  .band__readouts {
+    transform:
+      translateY(calc(var(--header-compact, 0) * -3px))
+      scale(calc(1 - var(--header-compact, 0) * 0.08));
+    transform-origin: left center;
+    will-change: transform;
+  }
+
+  .band__actions {
+    transform-origin: right center;
+  }
+
+  .rail__link {
+    transform: scale(calc(1 - var(--header-compact, 0) * 0.1));
+    transform-origin: center top;
+    will-change: transform;
+  }
+
+  .band__word span {
+    opacity: calc(1 - var(--header-compact, 0));
   }
 }
 

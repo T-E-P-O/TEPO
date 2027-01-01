@@ -192,11 +192,11 @@
   /* Sopra gli sfondi delle voci, sotto icona e testo (z-index 3):
      a metà scorrimento resta in primo piano senza coprire le etichette. */
   z-index: 2;
-  /* Sfondo arancione evidente: la voce selezionata si legge a colpo
-     d'occhio, testo sopra in --on-accent. Solo transform/opacity in
-     transizione: width/height animati forzavano layout a ogni frame. */
-  background: var(--accent);
+  /* Sfondo arancione trasparente tenue + linea arancione: niente pieno,
+     testo e icona sopra restano leggibili in Chiaro e Scuro. */
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
   border-left: 3px solid var(--accent);
+  border-bottom: 2px solid var(--accent);
   opacity: 0;
   pointer-events: none;
   transition: transform var(--dur-3) var(--ease), opacity var(--dur-1) var(--ease);
@@ -237,11 +237,11 @@
 }
 
 .rail__link.is-active:hover {
-  color: var(--on-accent);
+  color: var(--text-primary);
 }
 
 .rail__link.is-active {
-  color: var(--on-accent);
+  color: var(--text-primary);
   font-weight: 600;
 }
 
@@ -273,7 +273,7 @@
 }
 
 .rail__link.is-active .rail__num {
-  color: var(--on-accent);
+  color: var(--accent);
 }
 
 .rail__session {

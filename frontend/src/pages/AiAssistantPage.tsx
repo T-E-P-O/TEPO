@@ -183,6 +183,7 @@ export default function AiAssistantPage() {
       ]);
     } catch (cause: unknown) {
       setError(errorMessage(cause));
+      setText(trimmed);
     } finally {
       setSending(false);
     }
