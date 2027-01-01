@@ -465,10 +465,12 @@
   background: var(--surface-panel);
 }
 
-/* Livello Google sotto i pannelli Leaflet (marcatori e popup restano sopra);
-   attribuzione Google visibile in basso a sinistra. */
+/* Livello Google nel tile pane Leaflet (marcatori e popup restano sopra);
+   dimensione e transform le imposta il componente in coordinate layer,
+   origine in alto a sinistra come i layer tile durante lo zoom. */
 .google-base-layer {
   position: absolute;
-  inset: 0;
-  z-index: 1;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
 }

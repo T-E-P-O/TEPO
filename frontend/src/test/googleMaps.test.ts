@@ -34,3 +34,22 @@ describe('loadGoogleMaps', () => {
     await expect(promise).rejects.toThrow(/rifiutata/i);
   });
 });
+
+describe('googleZoomTransform', () => {
+  it('offset e scala come i layer tile Leaflet durante lo zoom', async () => {
+    const { googleZoomTransform } = await import('../components/map/GoogleBaseLayer');
+    const fakeMap = {
+      getBounds: () => 'bounds',
+      getZoomScale: (zoom: number) => 2 ** (zoom - 14),
+      _latLngBoundsToNewLayerBounds: (_bounds: unknown, zoom: number) => ({
+        min: { x: -100 * zoom, y: 50 * zoom }
+      })
+    };
+    expect(googleZoomTransform(fakeMap, { lat: 46.07, lng: 11.12 }, 15)).toBe(
+      'translate3d(-1500px, 750px, 0) scale(2)'
+    );
+    expect(googleZoomTransform(fakeMap, { lat: 46.07, lng: 11.12 }, 13)).toBe(
+      'translate3d(-1300px, 650px, 0) scale(0.5)'
+    );
+  });
+});
