@@ -29,7 +29,8 @@ import {
   STATE_PATH,
   STATE_STROKE,
   TILES,
-  markerRadius
+  markerRadius,
+  markerRadiusAtZoom
 } from '../lib/mapConfig';
 import type { BuildingRow, BuildingState, MapBaseLayer } from '../lib/mapConfig';
 import { formatNumber } from '../lib/format';
@@ -53,12 +54,19 @@ export interface FocusRequest {
 
 function MapController({
   focusBuilding,
-  focusNonce
+  focusNonce,
+  onZoom
 }: {
   focusBuilding: Building | null;
   focusNonce: number;
+  onZoom: (zoom: number) => void;
 }) {
   const map = useMap();
+  useEffect(() => {
+    const sync = () => onZoom(map.getZoom());
+    map.on?.('zoomend', sync);
+    return () => { map.off?.('zoomend', sync); };
+  }, [map, onZoom]);
 
   useEffect(() => {
     if (typeof map?.invalidateSize === "function") {
@@ -139,6 +147,7 @@ export default function MapPage() {
       : 'osm'
   );
   const [googleError, setGoogleError] = useState<string | null>(null);
+  const [mapZoom, setMapZoom] = useState(14);
   const chooseBaseLayer = (layer: MapBaseLayer) => {
     setBaseLayer(layer);
     if (layer === 'google') setGoogleError(null);
@@ -462,8 +471,8 @@ export default function MapPage() {
                   <MapContainer
                     center={center}
                     zoom={14}
-                    minZoom={10}
-                    maxZoom={19}
+                    minZoom={12}
+                    maxZoom={18}
                     scrollWheelZoom
                     className="map-canvas__leaflet"
                     style={{ height: "100%", width: "100%", minHeight: "520px" }}
@@ -473,11 +482,13 @@ export default function MapPage() {
                       url={tiles.url}
                       attribution={tiles.attribution}
                       className={tiles.className}
-                      maxZoom={19}
+                      maxZoom={18}
+                      minZoom={12}
                     />
                     <MapController
                       focusBuilding={focusBuilding}
                       focusNonce={focusRequest?.nonce ?? 0}
+                      onZoom={setMapZoom}
                     />
                     {rows
                       .filter((row) => stateFilter === 'all' || row.state === stateFilter)
@@ -488,13 +499,15 @@ export default function MapPage() {
                         <CircleMarker
                           key={row.building.id}
                           center={[row.building.latitude, row.building.longitude]}
-                          radius={markerRadius(row.sizingValueCents, maxSizingCents)}
+                          radius={markerRadiusAtZoom(markerRadius(row.sizingValueCents, maxSizingCents), mapZoom)}
                           pathOptions={{
                             color: stroke,
                             fillColor: stroke,
                             fillOpacity: path.fillOpacity,
                             weight: path.weight,
-                            dashArray: path.dashArray
+                            dashArray: path.dashArray,
+                            opacity: 1,
+                            className: 'map-marker'
                           }}
                           eventHandlers={{
                             click: () => selectBuilding(row.building.id),
