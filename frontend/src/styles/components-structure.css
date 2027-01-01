@@ -192,13 +192,14 @@
   /* Sopra gli sfondi delle voci, sotto icona e testo (z-index 3):
      a metà scorrimento resta in primo piano senza coprire le etichette. */
   z-index: 2;
-  background: var(--accent-quiet);
+  /* Sfondo arancione evidente: la voce selezionata si legge a colpo
+     d'occhio, testo sopra in --on-accent. Solo transform/opacity in
+     transizione: width/height animati forzavano layout a ogni frame. */
+  background: var(--accent);
   border-left: 3px solid var(--accent);
   opacity: 0;
   pointer-events: none;
-  transition: transform var(--dur-3) var(--ease), width var(--dur-3) var(--ease),
-    height var(--dur-3) var(--ease), opacity var(--dur-1) var(--ease);
-  will-change: transform;
+  transition: transform var(--dur-3) var(--ease), opacity var(--dur-1) var(--ease);
 }
 
 .rail__group {
@@ -224,17 +225,23 @@
   color: var(--text-secondary);
   font-size: var(--fs-base);
   text-decoration: none;
-  transition: background-color var(--dur-1) var(--ease),
-    color var(--dur-1) var(--ease);
+  /* Nessun hover sulle sezioni: la voce non selezionata non cambia
+     sotto il mouse, si muove solo l'indicatore sulla selezionata. */
+  transition: color var(--dur-1) var(--ease);
 }
 
+/* Annulla anche a:hover globale: nessun cambiamento sotto il mouse. */
 .rail__link:hover {
-  color: var(--text-primary);
-  background: var(--surface-sunken);
+  color: var(--text-secondary);
+  background: transparent;
+}
+
+.rail__link.is-active:hover {
+  color: var(--on-accent);
 }
 
 .rail__link.is-active {
-  color: var(--text-primary);
+  color: var(--on-accent);
   font-weight: 600;
 }
 
@@ -266,7 +273,7 @@
 }
 
 .rail__link.is-active .rail__num {
-  color: var(--accent-ink);
+  color: var(--on-accent);
 }
 
 .rail__session {
@@ -340,8 +347,14 @@
 .page-slide {
   position: relative;
   z-index: 0;
-  isolation: isolate;
   overflow-x: clip;
+}
+
+/* Isolamento e sfondo opaco solo mentre la slide è attiva: permanenti
+   creavano un layer alto quanto la pagina da ricomporre a ogni scroll. */
+.page-slide[data-direction='forward'],
+.page-slide[data-direction='back'] {
+  isolation: isolate;
   background: var(--surface-page);
 }
 
@@ -544,11 +557,8 @@ html.rail-collapsed {
   top: var(--band-h);
   z-index: 25;
   background: var(--surface-page);
-  transition: padding var(--dur-2) var(--ease);
-}
-
-.page-head h1 {
-  transition: font-size var(--dur-2) var(--ease);
+  /* Niente transizione su padding/font-size: animare il layout di un
+     elemento sticky allo scroll è la causa classica di lag su telefono. */
 }
 
 html.scrolled .page-head {

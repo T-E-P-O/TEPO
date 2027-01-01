@@ -75,7 +75,9 @@ body {
   background-color: var(--surface-page);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  text-rendering: optimizeLegibility;
+  /* optimizeLegibility su Android forza reshaping del testo allo
+     scroll: lag costante. Auto mantiene kerning di base. */
+  text-rendering: auto;
   font-feature-settings: "tnum" 1, "ss02" 1;
 }
 
