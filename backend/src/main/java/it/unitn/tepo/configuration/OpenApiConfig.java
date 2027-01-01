@@ -222,6 +222,7 @@ public class OpenApiConfig {
             responses.addApiResponse("404", new ApiResponse().description("Edificio non trovato"));
         }
         if (key.equals("POST /api/ai/explain")
+                || key.equals("POST /api/ai/chat")
                 || key.equals("POST /api/admin/ai-config/{id}/activate")
                 || key.equals("DELETE /api/admin/ai-config/{id}")) {
             responses.addApiResponse("404", problemResponse("Non trovato"));
