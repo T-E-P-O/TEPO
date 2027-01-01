@@ -257,9 +257,19 @@ public class AiChatService {
                 || lower.contains("spiegami questo") || lower.contains("spiega questo")
                 || lower.contains("perché questi") || lower.contains("perche questi")
                 || (lower.contains("costi") && lower.contains("salgono"))
-                || (lower.contains("budget") && (lower.contains("+20")
+                // What-if percentuale su un risultato: spiegazione da
+                // snapshot, mai proposta parametri (il 20% non è 20 euro).
+                || (lower.contains("budget") && (lower.contains("%")
+                        || lower.contains("percent") || lower.contains("+20")
                         || lower.contains("-20") || lower.contains("più 20")
-                        || lower.contains("meno 20")));
+                        || lower.contains("meno 20") || lower.contains("aument")
+                        || lower.contains("riduc") || lower.contains("diminu")))
+                || ((lower.contains("costi energetici")
+                        || lower.contains("prezzi energetici")
+                        || lower.contains("prezzo dell'energia")
+                        || lower.contains("tariffe energetiche"))
+                        && (lower.contains("%") || lower.contains("aument")
+                                || lower.contains("saliss") || lower.contains("salgono")));
     }
 
     private static boolean containsParameterCue(String lower) {
@@ -284,7 +294,7 @@ public class AiChatService {
             return "Non ho dati reali del Comune: posso lavorare solo sui dati presenti "
                     + "in TEPO e spiegare i risultati salvati.";
         }
-        if (lower.contains("garantit") || lower.contains("sicuro che risparmi")
+        if (lower.contains("garant") || lower.contains("sicuro che risparmi")
                 || lower.contains("certezza del risparmio")) {
             return "Non posso garantire un risparmio: i valori sono stime del modello, "
                     + "da verificare prima di decidere.";
