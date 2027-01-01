@@ -7,6 +7,18 @@ import { MemoryRouter } from 'react-router-dom';
 import { ToastProvider } from '../components/ui/Toast';
 import type { Building, InterventionOption } from '../types';
 
+// Mappa finta condivisa: i test di centratura leggono le chiamate flyTo.
+const mapMock = vi.hoisted(() => {
+  const mock = {
+    flyTo: vi.fn(),
+    setView: vi.fn(),
+    invalidateSize: vi.fn(),
+    zoom: 14,
+    getZoom: () => mock.zoom
+  };
+  return mock;
+});
+
 // react-leaflet non va in jsdom: passthrough sui figli, così restano testabili mappa e liste.
 vi.mock('react-leaflet', async () => {
   const React = await import('react');
@@ -23,11 +35,9 @@ vi.mock('react-leaflet', async () => {
       React.createElement('div', { 'data-testid': 'map-marker', 'data-radius': radius }, children),
     Popup: ({ children }: { children?: ReactNode }) =>
       React.createElement('div', { 'data-testid': 'map-popup' }, children),
-    useMap: () => ({
-      flyTo: vi.fn(),
-      setView: vi.fn(),
-      getZoom: () => 14
-    })
+    // Stabile come in react-leaflet: un oggetto nuovo a ogni render
+    // riattiverebbe gli effetti che dipendono dalla mappa.
+    useMap: () => mapMock
   };
 });
 
@@ -133,6 +143,9 @@ function stubCatalog() {
 describe('MapPage', () => {
   beforeEach(() => {
     sessionStorage.clear();
+    mapMock.flyTo.mockClear();
+    mapMock.setView.mockClear();
+    mapMock.zoom = 14;
   });
 
   afterEach(() => {
@@ -254,5 +267,94 @@ describe('MapPage', () => {
     expect(google).toBeDisabled();
     expect(google).toHaveAttribute('title', expect.stringContaining('VITE_GOOGLE_MAPS_API_KEY'));
     expect(screen.getByTestId('tile-layer')).toBeInTheDocument();
+  });
+
+  // Regressione #109: «Centra sulla mappa» deve spostare la vista a ogni
+  // attivazione, anche sull'edificio già selezionato dopo pan/zoom manuali.
+  it('centra da elenco a ogni clic, anche sullo stesso edificio, senza ridurre lo zoom', async () => {
+    stubCatalog();
+    render(<MemoryRouter><ToastProvider><MapPage /></ToastProvider></MemoryRouter>);
+    const list = await screen.findByRole('list', { name: /Elenco degli edifici/i });
+    const row = within(list).getByRole('button', { name: /^Palazzo Geremia/i });
+
+    await userEvent.click(row);
+    expect(mapMock.flyTo).toHaveBeenCalledTimes(1);
+    expect(mapMock.flyTo).toHaveBeenLastCalledWith([46.0679, 11.1211], 15, { duration: 0.6 });
+
+    // Già selezionato: prima della correzione qui non succedeva nulla.
+    await userEvent.click(row);
+    expect(mapMock.flyTo).toHaveBeenCalledTimes(2);
+    expect(mapMock.flyTo).toHaveBeenLastCalledWith([46.0679, 11.1211], 15, { duration: 0.6 });
+
+    // Zoom già più vicino di 15: la centratura non lo riduce.
+    mapMock.zoom = 17;
+    await userEvent.click(row);
+    expect(mapMock.flyTo).toHaveBeenCalledTimes(3);
+    expect(mapMock.flyTo).toHaveBeenLastCalledWith([46.0679, 11.1211], 17, { duration: 0.6 });
+  });
+
+  it('centra da menu contestuale anche sull\'edificio già selezionato', async () => {
+    stubCatalog();
+    render(<MemoryRouter><ToastProvider><MapPage /></ToastProvider></MemoryRouter>);
+    const list = await screen.findByRole('list', { name: /Elenco degli edifici/i });
+
+    const openMenuAndCenter = async () => {
+      await userEvent.click(within(list).getByRole('button', { name: 'Azioni per Scuola Manzoni' }));
+      await userEvent.click(await screen.findByRole('menuitem', { name: 'Centra sulla mappa' }));
+    };
+
+    await openMenuAndCenter();
+    expect(mapMock.flyTo).toHaveBeenCalledTimes(1);
+    expect(mapMock.flyTo).toHaveBeenLastCalledWith([46.0661, 11.1234], 15, { duration: 0.6 });
+
+    await openMenuAndCenter();
+    expect(mapMock.flyTo).toHaveBeenCalledTimes(2);
+    expect(mapMock.flyTo).toHaveBeenLastCalledWith([46.0661, 11.1234], 15, { duration: 0.6 });
+  });
+
+  it('centra da anteprima edificio senza navigare, anche a ripetizione', async () => {
+    stubCatalog();
+    // Puntatore fine: senza, l'anteprima hover non si attiva (jsdom).
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({
+        matches: query.includes('pointer: fine'),
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn()
+      }))
+    );
+    render(<MemoryRouter><ToastProvider><MapPage /></ToastProvider></MemoryRouter>);
+    const list = await screen.findByRole('list', { name: /Elenco degli edifici/i });
+    const row = within(list).getByRole('button', { name: /^Scuola Manzoni/i });
+
+    const hoverAndCenter = async () => {
+      await userEvent.hover(row);
+      const card = await screen.findByText('Scuola Manzoni', { selector: '.hover-card strong' });
+      const actions = card.closest('.hover-card') as HTMLElement;
+      await userEvent.click(within(actions).getByRole('button', { name: /Centra sulla mappa/i }));
+      await userEvent.unhover(row);
+    };
+
+    await hoverAndCenter();
+    expect(mapMock.flyTo).toHaveBeenCalledTimes(1);
+    expect(mapMock.flyTo).toHaveBeenLastCalledWith([46.0661, 11.1234], 15, { duration: 0.6 });
+    expect(row).toHaveAttribute('aria-pressed', 'true');
+
+    await hoverAndCenter();
+    expect(mapMock.flyTo).toHaveBeenCalledTimes(2);
+    expect(mapMock.flyTo).toHaveBeenLastCalledWith([46.0661, 11.1234], 15, { duration: 0.6 });
+  });
+
+  it('arrivo con ?building=<id>: centra quell\'edificio appena i dati arrivano', async () => {
+    stubCatalog();
+    render(
+      <MemoryRouter initialEntries={['/map?building=BLD-002']}>
+        <ToastProvider><MapPage /></ToastProvider>
+      </MemoryRouter>
+    );
+    await screen.findByRole('list', { name: /Elenco degli edifici/i });
+    await waitFor(() => expect(mapMock.flyTo).toHaveBeenCalledTimes(1));
+    expect(mapMock.flyTo).toHaveBeenLastCalledWith([46.0661, 11.1234], 15, { duration: 0.6 });
   });
 });
