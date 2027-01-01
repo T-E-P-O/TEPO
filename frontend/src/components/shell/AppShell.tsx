@@ -77,18 +77,18 @@ export function AppShell({ children }: { children: ReactNode }) {
   // niente layout). rAF coalesciato; reduced-motion: stato finale subito.
   useEffect(() => {
     let queued = false;
+    let last = -1;
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const apply = () => {
       const progress = reduced
-        ? window.scrollY > 0
-          ? 1
-          : 0
+        ? 0
         : Math.min(1, Math.max(0, window.scrollY / 160));
+      if (Math.abs(progress - last) < 0.001) return;
+      last = progress;
       document.documentElement.style.setProperty(
         '--header-compact',
         progress.toFixed(3)
       );
-      document.documentElement.classList.toggle('scrolled', window.scrollY > 140);
     };
     apply();
     const onScroll = () => {
@@ -100,7 +100,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       });
     };
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      document.documentElement.style.removeProperty('--header-compact');
+    };
   }, []);
 
   // Comandi rapidi: Ctrl/Cmd + K.

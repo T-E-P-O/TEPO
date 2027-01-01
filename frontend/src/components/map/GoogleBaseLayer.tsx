@@ -21,10 +21,12 @@ export type GoogleMapsApi = {
     getZoom: () => number;
     panTo: (center: { lat: number; lng: number }) => void;
     setOptions: (options: Record<string, unknown>) => void;
+    addListener: (event: string, handler: () => void) => void;
   };
-  Circle: new (options: Record<string, unknown>) => {
+  Marker: new (options: Record<string, unknown>) => {
     setMap: (map: unknown) => void;
     addListener: (event: string, handler: (event: unknown) => void) => void;
+    setIcon: (icon: Record<string, unknown>) => void;
   };
   InfoWindow: new (options?: Record<string, unknown>) => {
     setContent: (content: Node | string) => void;

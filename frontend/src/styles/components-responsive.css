@@ -184,30 +184,31 @@
     font-size: 8px;
   }
 
-  /* Compattazione graduale ancorata: altezze invariate, solo
-     transform/opacity guidati da --header-compact (0..1). */
+  /* Compattazione continua ancorata: solo translate/opacity, niente
+     scale sul testo (flicker/raster) e niente transform sui link nav,
+     così indicatore e nomi restano fermi e leggibili. */
   .band__brand,
-  .band__actions,
-  .band__readouts {
-    transform:
-      translateY(calc(var(--header-compact, 0) * -3px))
-      scale(calc(1 - var(--header-compact, 0) * 0.08));
-    transform-origin: left center;
-    will-change: transform;
-  }
-
   .band__actions {
-    transform-origin: right center;
+    transform: translate3d(0, calc(var(--header-compact, 0) * -2px), 0);
   }
-
-  .rail__link {
-    transform: scale(calc(1 - var(--header-compact, 0) * 0.1));
-    transform-origin: center top;
-    will-change: transform;
+  @supports (animation-timeline: scroll()) {
+    .band__brand,
+    .band__actions {
+      animation: band-rise linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 160px;
+    }
   }
-
-  .band__word span {
-    opacity: calc(1 - var(--header-compact, 0));
+  @keyframes band-rise {
+    from { transform: translate3d(0, 0, 0); }
+    to { transform: translate3d(0, -2px, 0); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .band__brand,
+    .band__actions {
+      animation: none;
+      transform: none;
+    }
   }
 }
 

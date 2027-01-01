@@ -4,7 +4,8 @@ import {
   STATE_META,
   STATE_PATH,
   STATE_STROKE,
-  markerRadius
+  markerRadius,
+  markerRadiusAtZoom
 } from '../../lib/mapConfig';
 import type { BuildingRow } from '../../lib/mapConfig';
 import { formatNumber } from '../../lib/format';
@@ -14,24 +15,29 @@ import type { GoogleMapsApi } from './GoogleBaseLayer';
 // Mappa Google nativa: base, cerchi e scheda sono oggetti Google Maps,
 // quindi pan/zoom li muove la stessa proiezione senza sincronizzazioni
 // con Leaflet. OpenStreetMap resta su Leaflet con CircleMarker nativi.
-export function googleCircleOptions(
+export function googleMarkerOptions(
   row: BuildingRow,
   maxSizingCents: number,
-  theme: Theme
+  theme: Theme,
+  zoom = 14
 ): Record<string, unknown> {
   const stroke = STATE_STROKE[row.state][theme];
   const path = STATE_PATH[row.state];
   return {
-    center: { lat: row.building.latitude, lng: row.building.longitude },
-    // Raggio geografico proporzionale alla dimensione Leaflet: il cerchio
-    // resta ancorato all'edificio a ogni zoom, senza sfalsamento.
-    radius: markerRadius(row.sizingValueCents, maxSizingCents) * 9,
-    strokeColor: stroke,
-    strokeOpacity: 1,
-    strokeWeight: path.weight,
-    fillColor: stroke,
-    fillOpacity: Math.max(path.fillOpacity, 0.35),
-    clickable: true
+    position: { lat: row.building.latitude, lng: row.building.longitude },
+    // Marker a dimensione schermo costante (pixel), non cerchio geografico:
+    // a zoom alto non diventa enorme, a zoom città resta visibile.
+    icon: {
+      path: 'M 0,0 m -1,0 a 1,1 0 1,0 2,0 a 1,1 0 1,0 -2,0',
+      scale: markerRadiusAtZoom(markerRadius(row.sizingValueCents, maxSizingCents), zoom),
+      fillColor: stroke,
+      fillOpacity: Math.max(path.fillOpacity, 0.72),
+      strokeColor: theme === 'dark' ? '#101418' : '#ffffff',
+      strokeWeight: 2
+    },
+    clickable: true,
+    optimized: false,
+    title: row.building.name
   };
 }
 
@@ -61,7 +67,7 @@ export function GoogleNativeMap({
   const hostRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<InstanceType<GoogleMapsApi['Map']> | null>(null);
   const apiRef = useRef<GoogleMapsApi | null>(null);
-  const circlesRef = useRef<Array<InstanceType<GoogleMapsApi['Circle']>>>([]);
+  const circlesRef = useRef<Array<InstanceType<GoogleMapsApi['Marker']>>>([]);
   const infoRef = useRef<InstanceType<GoogleMapsApi['InfoWindow']> | null>(null);
   const callbacksRef = useRef({ onSelect, onMenu, onError });
   callbacksRef.current = { onSelect, onMenu, onError };
@@ -83,8 +89,10 @@ export function GoogleNativeMap({
         mapRef.current = new api.Map(hostRef.current, {
           center: { lat: centerRef.current[0], lng: centerRef.current[1] },
           zoom: 14,
-          minZoom: 10,
-          maxZoom: 19,
+          minZoom: 12,
+          maxZoom: 18,
+          backgroundColor: theme === 'dark' ? '#242f3e' : '#e8e3d9',
+          mapTypeId: 'roadmap',
           gestureHandling: 'greedy',
           clickableIcons: false,
           styles: theme === 'dark' ? GOOGLE_DARK_STYLES : undefined
@@ -122,8 +130,8 @@ export function GoogleNativeMap({
     if (!api || !map) return;
     circlesRef.current.forEach((circle) => circle.setMap(null));
     circlesRef.current = rows.map((row) => {
-      const circle = new api.Circle({
-        ...googleCircleOptions(row, maxSizingCents, theme),
+      const circle = new api.Marker({
+        ...googleMarkerOptions(row, maxSizingCents, theme),
         map
       });
       circle.addListener('click', () => {
@@ -172,6 +180,15 @@ export function GoogleNativeMap({
       });
       return circle;
     });
+    const syncZoom = () => {
+      const zoom = map.getZoom();
+      circlesRef.current.forEach((marker, index) => {
+        const options = googleMarkerOptions(rows[index], maxSizingCents, theme, zoom);
+        marker.setIcon(options.icon as Record<string, unknown>);
+      });
+    };
+    map.addListener('zoom_changed', syncZoom);
+    syncZoom();
   }, [rows, maxSizingCents, theme, ready]);
 
   useEffect(() => {

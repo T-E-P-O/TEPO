@@ -34,6 +34,9 @@ describe('navigazione e scroll', () => {
     expect(responsive).toContain('.page-head {\n    position: static;');
     expect(base).not.toContain('text-rendering: optimizeLegibility;');
     expect(responsive).toContain('--header-compact');
-    expect(responsive).toContain('will-change: transform;');
+    expect(responsive).not.toContain('will-change');
+    expect(responsive).toContain('animation-timeline: scroll(root block);');
+    expect(structure).not.toContain('html.scrolled');
+    expect(responsive).not.toContain('scale(calc(1 - var(--header-compact');
   });
 });
