@@ -189,7 +189,9 @@
   position: absolute;
   top: 0;
   left: 0;
-  z-index: 0;
+  /* Sopra gli sfondi delle voci, sotto icona e testo (z-index 3):
+     a metà scorrimento resta in primo piano senza coprire le etichette. */
+  z-index: 2;
   background: var(--accent-quiet);
   border-left: 3px solid var(--accent);
   opacity: 0;
@@ -214,7 +216,6 @@
 
 .rail__link {
   position: relative;
-  z-index: 1;
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -235,6 +236,14 @@
 .rail__link.is-active {
   color: var(--text-primary);
   font-weight: 600;
+}
+
+.rail__icon,
+.rail__text,
+.rail__num,
+.rail__group-label {
+  position: relative;
+  z-index: 3;
 }
 
 .rail__icon {

@@ -74,7 +74,7 @@ L'architettura di TEPO è stata selezionata per soddisfare i rigorosi requisiti 
 | **Migrazioni** | Flyway | Evoluzione deterministica e versionata dello schema relazionale (`V1__init.sql`, `V2__optimization_runs.sql`, `V3__snapshot_run_immutabile.sql`, `V4__ai_config.sql`, `V5__import_datasets.sql`, `V6__ai_provider_config.sql`, `V7__ai_chiavi_multiple.sql`). |
 | **Frontend** | React 18, TypeScript, Vite | Interfaccia a pagina singola con tipizzazione TypeScript verificata in build (`tsc`). |
 | **Design System** | Strumento Civico (CSS puro) | Doppio tema visivo (*Chiaro* carta / *Scuro* grafite). Nessuna conformità WCAG dichiarata: audit completo non eseguito; stato, verifiche puntuali e limiti noti nella [dichiarazione di accessibilità](https://tepo.onrender.com/accessibilita.html). |
-| **Mappe** | Leaflet + tile OpenStreetMap, Google Maps opzionale | Marcatori degli edifici su mappa di Trento, con tile e stile adattati ai temi Chiaro/Scuro; Google Maps solo con chiave `VITE_GOOGLE_MAPS_API_KEY` al build, OpenStreetMap default e fallback. |
+| **Mappe** | Leaflet + tile OpenStreetMap, Google Maps opzionale | Marcatori degli edifici su mappa di Trento, con tile e stile adattati ai temi Chiaro/Scuro; Con chiave `VITE_GOOGLE_MAPS_API_KEY` al build Google Maps è il livello principale, OpenStreetMap fallback automatico e scelta manuale. |
 | **API Docs** | springdoc-openapi (Swagger UI) | Documentazione interattiva OpenAPI v3 a runtime in locale; disabilitata nella demo pubblica (vedi «Sicurezza della demo pubblica»). |
 | **Infrastruttura** | Docker Compose, Render Blueprint | Containerizzazione multi-stage per collaudo locale e deploy su cloud PaaS. |
 
@@ -163,7 +163,7 @@ Il repository include il file di specifica `render.yaml` conforme ai Blueprint I
 
 ### Livello Google Maps opzionale
 
-La pagina Mappa ha un selettore del livello base: **OpenStreetMap** (default e fallback) o **Google Maps**. Google Maps si attiva solo se al build del frontend è presente la variabile `VITE_GOOGLE_MAPS_API_KEY`; senza chiave il pulsante Google resta disabilitato e la mappa funziona come prima. Se il caricamento Google fallisce o la chiave viene rifiutata, la mappa ricade automaticamente su OpenStreetMap con un avviso.
+La pagina Mappa ha un selettore del livello base: **Google Maps** o **OpenStreetMap**. Se al build del frontend è presente la variabile `VITE_GOOGLE_MAPS_API_KEY`, Google Maps è il livello principale; senza chiave il pulsante Google resta disabilitato e la mappa usa OpenStreetMap. Se il caricamento Google fallisce o la chiave viene rifiutata, la mappa ricade automaticamente su OpenStreetMap con un avviso.
 
 - La chiave è una variabile Vite: entra nel bundle al build, quindi su Render va impostata come variabile d'ambiente del servizio (passata al build Docker come build arg, vedi `Dockerfile` e `render.yaml`) e il servizio va ridistribuito. Il valore non va mai committato nel repository.
 - In Google Cloud Console la chiave va **ristretta per dominio** (restrizione HTTP referrer: `tepo.onrender.com` per la demo, `localhost` solo per lo sviluppo) e limitata alla **Maps JavaScript API**, con una **quota** giornaliera impostata per tenere sotto controllo costi e abusi: una chiave frontend è visibile nel bundle, la restrizione per dominio è la protezione effettiva.

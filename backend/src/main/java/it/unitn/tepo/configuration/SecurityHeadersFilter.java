@@ -19,10 +19,17 @@ public class SecurityHeadersFilter extends OncePerRequestFilter {
         response.setHeader("X-Content-Type-Options", "nosniff");
         response.setHeader("Referrer-Policy", "same-origin");
         response.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+        // Host mappa consentiti in modo mirato: tile OSM e CARTO (tema Scuro)
+        // come immagini; Maps JavaScript API richiede script, immagini e
+        // connessioni sui suoi host Google e worker blob. Resto chiuso.
         response.setHeader("Content-Security-Policy",
-                "default-src 'self'; img-src 'self' data: https://*.tile.openstreetmap.org https://maps.googleapis.com https://maps.gstatic.com; "
-                        + "script-src 'self' https://maps.googleapis.com; style-src 'self' 'unsafe-inline'; "
-                        + "font-src 'self' data:; connect-src 'self' https://maps.googleapis.com; frame-ancestors 'none'");
+                "default-src 'self'; img-src 'self' data: blob: https://*.tile.openstreetmap.org "
+                        + "https://*.basemaps.cartocdn.com https://maps.googleapis.com https://maps.gstatic.com "
+                        + "https://*.googleapis.com https://*.ggpht.com; "
+                        + "script-src 'self' https://maps.googleapis.com https://maps.gstatic.com; "
+                        + "style-src 'self' 'unsafe-inline'; font-src 'self' data: https://fonts.gstatic.com; "
+                        + "connect-src 'self' blob: https://maps.googleapis.com https://*.googleapis.com; "
+                        + "worker-src blob:; frame-ancestors 'none'");
         chain.doFilter(request, response);
     }
 }
