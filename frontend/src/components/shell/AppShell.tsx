@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
-import { findNavItem } from '../../lib/nav';
+import { findNavItem, NAV_ITEMS } from '../../lib/nav';
 import { useSession } from '../../hooks/useSession';
 import { formatDateTime } from '../../lib/format';
 import { StatusBand } from './StatusBand';
@@ -39,6 +39,24 @@ export function AppShell({ children }: { children: ReactNode }) {
   const location = useLocation();
   const mainRef = useRef<HTMLElement>(null);
   const previousPath = useRef<string | null>(null);
+  const previousNavIndex = useRef<number | null>(null);
+
+  // Slide direzionale: avanti nell'ordine di navigazione entra da destra,
+  // indietro da sinistra. Prima apertura e rotte fuori navigazione: ferma.
+  const navItem = findNavItem(location.pathname);
+  const navIndex =
+    navItem.to === '/' && location.pathname !== '/'
+      ? -1
+      : NAV_ITEMS.indexOf(navItem);
+  const slideDirection =
+    previousNavIndex.current === null ||
+    navIndex < 0 ||
+    previousNavIndex.current < 0 ||
+    navIndex === previousNavIndex.current
+      ? 'none'
+      : navIndex > previousNavIndex.current
+        ? 'forward'
+        : 'back';
   const [commandOpen, setCommandOpen] = useState(false);
 
   // Titolo documento e focus sul contenuto a ogni cambio rotta.
@@ -51,7 +69,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       window.scrollTo({ top: 0, behavior: 'auto' });
     }
     previousPath.current = location.pathname;
-  }, [location.pathname]);
+    previousNavIndex.current = navIndex;
+  }, [location.pathname, navIndex]);
 
   // Intestazione compatta allo scroll: titolo e azioni restano visibili.
   useEffect(() => {
@@ -86,7 +105,13 @@ export function AppShell({ children }: { children: ReactNode }) {
         <SideNav />
         <main className="main" id="contenuto" tabIndex={-1} ref={mainRef}>
           <div className="main__inner">
-            {children}
+            <div
+              key={location.pathname}
+              className="page-slide"
+              data-direction={slideDirection}
+            >
+              {children}
+            </div>
             <ProvenanceFooter />
           </div>
         </main>

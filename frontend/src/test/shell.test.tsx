@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { AppShell } from '../components/shell/AppShell';
 import { ThemeToggle } from '../components/shell/ThemeToggle';
 import { ToastProvider } from '../components/ui/Toast';
@@ -53,6 +53,32 @@ describe('AppShell', () => {
     });
     await waitFor(() => expect(document.title).toBe('Edifici · TEPO'));
     expect(screen.getByText('Contenuto di prova')).toBeInTheDocument();
+  });
+
+  it('slide direzionale: avanti da destra, indietro da sinistra', async () => {
+    stubEmptyFetch();
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <ToastProvider>
+          <AppShell>
+            <Routes>
+              <Route path="/" element={<Link to="/map">Vai alla mappa</Link>} />
+              <Route path="/map" element={<Link to="/">Torna alla dashboard</Link>} />
+            </Routes>
+          </AppShell>
+        </ToastProvider>
+      </MemoryRouter>
+    );
+
+    // Prima apertura: nessuna slide.
+    expect(document.querySelector('.page-slide')).toHaveAttribute('data-direction', 'none');
+
+    await user.click(screen.getByRole('link', { name: /vai alla mappa/i }));
+    expect(document.querySelector('.page-slide')).toHaveAttribute('data-direction', 'forward');
+
+    await user.click(screen.getByRole('link', { name: /torna alla dashboard/i }));
+    expect(document.querySelector('.page-slide')).toHaveAttribute('data-direction', 'back');
   });
 
   it('apre e chiude i comandi rapidi con Ctrl+K ed Esc', async () => {
