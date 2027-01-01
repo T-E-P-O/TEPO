@@ -136,7 +136,7 @@ public class ResultExplainer {
             return "Non ho dati reali del Comune: posso spiegare solo il risultato "
                     + "salvato, calcolato sui dati presenti in TEPO.";
         }
-        if (lower.contains("garantit") || lower.contains("sicuro che risparmi")
+        if (lower.contains("garant") || lower.contains("sicuro che risparmi")
                 || lower.contains("certezza del risparmio")) {
             return "Non posso garantire un risparmio: i valori del risultato sono "
                     + "stime del modello, da verificare prima di decidere.";
@@ -152,9 +152,11 @@ public class ResultExplainer {
                                               Map<String, InterventionOption> catalog,
                                               String question) {
         String lower = question.toLowerCase(Locale.ITALIAN);
-        if ((lower.contains("costi") || lower.contains("prezzi"))
-                && (lower.contains("30") || lower.contains("aument"))) {
-            return costIncreaseAnswer(run, snapshot);
+        if ((lower.contains("costi") || lower.contains("prezzi")
+                || lower.contains("tariffe"))
+                && (lower.contains("30") || lower.contains("aument")
+                        || lower.contains("saliss") || lower.contains("salgono"))) {
+            return costIncreaseAnswer(run, snapshot, lower);
         }
         if (lower.contains("budget") && (lower.contains("20") || lower.contains("+")
                 || lower.contains("-") || lower.contains("più") || lower.contains("meno")
@@ -196,7 +198,9 @@ public class ResultExplainer {
         if (!listed.isEmpty()) {
             text.append("Selezionati: ");
             text.append(listed.stream()
-                    .map(id -> label(id, catalog) + " (" + eur(costOf(snapshot, id)) + ")")
+                    .map(id -> costOf(snapshot, id) > 0
+                            ? label(id, catalog) + " (" + eur(costOf(snapshot, id)) + ")"
+                            : label(id, catalog))
                     .collect(Collectors.joining(", ")));
             if (snapshot.selected().size() > listed.size()) {
                 text.append(" e altri ").append(snapshot.selected().size() - listed.size());
@@ -272,7 +276,28 @@ public class ResultExplainer {
         return new Deterministic(text, snapshot.selected());
     }
 
-    private Deterministic costIncreaseAnswer(OptimizationRun run, Snapshot snapshot) {
+    private Deterministic costIncreaseAnswer(OptimizationRun run, Snapshot snapshot,
+                                             String lower) {
+        // Prezzi energetici +30%: l'investimento non cambia, cambia la
+        // stima di risparmio economico. Diverso dai costi degli interventi.
+        if (lower.contains("energetic") || lower.contains("energia")
+                || lower.contains("tariffe")) {
+            long saving = run.getTotalEconomicSavingCents();
+            long increasedSaving = Math.round(saving * 1.3);
+            String text = "Se i prezzi energetici salissero del 30%, l'investimento "
+                    + "resterebbe " + eur(run.getTotalInvestmentCents())
+                    + " dentro il budget di " + eur(run.getBudgetCents())
+                    + ": il portafoglio resterebbe valido rispetto al budget. "
+                    + "Cambierebbe la stima di risparmio economico annuo, da circa "
+                    + eur(saving) + " a circa " + eur(increasedSaving)
+                    + " a parità di risparmio energetico di "
+                    + num(run.getTotalEnergySaving()) + " kWh. "
+                    + "È una stima proporzionale, non un nuovo risultato: con prezzi "
+                    + "diversi la combinazione migliore per l'obiettivo economico può "
+                    + "cambiare e va ricalcolata. Le stime restano stime, non valori "
+                    + "garantiti.";
+            return new Deterministic(text, snapshot.selected());
+        }
         long increased = Math.round(run.getTotalInvestmentCents() * 1.3);
         long budget = run.getBudgetCents();
         String comparison = increased <= budget
@@ -384,6 +409,7 @@ public class ResultExplainer {
                 run.getRemainingBudgetCents(), run.getTotalEconomicSavingCents(),
                 Math.round(run.getBudgetCents() * 1.2), Math.round(run.getBudgetCents() * 0.8),
                 Math.round(run.getTotalInvestmentCents() * 1.3),
+                Math.round(run.getTotalEconomicSavingCents() * 1.3),
                 Math.abs(Math.round(run.getTotalInvestmentCents() * 1.3) - run.getBudgetCents()))) {
             allowed.add(cents);
             allowed.add(Math.round(cents / 100.0));
