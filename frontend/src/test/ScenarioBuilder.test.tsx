@@ -10,6 +10,7 @@ import type {
 
 const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
+  locationState: null as unknown,
   saveLastResult: vi.fn(),
   saveAsScenario: vi.fn(),
   loadScenario: vi.fn(),
@@ -18,7 +19,13 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('react-router-dom', () => ({
-  useNavigate: () => mocks.navigate
+  useNavigate: () => mocks.navigate,
+  useLocation: () => ({ state: mocks.locationState }),
+  Link: ({ to, children, className }: any) => (
+    <a href={to} className={className}>
+      {children}
+    </a>
+  )
 }));
 
 vi.mock('../services/scenarioStore', () => ({
@@ -151,6 +158,7 @@ function optimizeButton() {
 describe('ScenarioBuilder', () => {
   beforeEach(() => {
     mocks.navigate.mockReset();
+    mocks.locationState = null;
     mocks.saveLastResult.mockReset();
     mocks.saveAsScenario.mockReset();
     mocks.loadScenario.mockReset();
@@ -177,7 +185,7 @@ describe('ScenarioBuilder', () => {
 
     expect(screen.queryByText('Vincoli applicati')).not.toBeInTheDocument();
     expect(screen.getByText(/Nessun vincolo inventato/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Apri$/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Apri Assistente AI/ })).toBeInTheDocument();
   });
 
   it('ledger: ricerca filtrabile, checkbox accessibili e selezione totale', async () => {
@@ -217,53 +225,29 @@ describe('ScenarioBuilder', () => {
     expect(within(dock()).getAllByText('€ 275.000').length).toBeGreaterThan(0);
   });
 
-  it('evidenzia gli esclusi proposti dall’AI senza deselezionarli', async () => {
-    stubApi({ aiPropose: PROPOSAL });
+  it('assistente fuori da Scenario: solo collegamento contestuale alla sezione', async () => {
+    stubApi();
     await renderReady();
-
-    await userEvent.click(screen.getByRole('button', { name: /^Apri$/i }));
-    await userEvent.type(
-      screen.getByPlaceholderText(/Descrivi lo scenario/i),
-      'riduci la CO2'
-    );
-    await userEvent.click(screen.getByRole('button', { name: /Chiedi all.assistente/i }));
-
-    await waitFor(() => {
-      expect(screen.getByText(/Proposta AI: 4 interventi da escludere/)).toBeInTheDocument();
-    });
-
-    const excludedCheckbox = screen.getByRole('checkbox', { name: 'Seleziona FV scuola 1' });
-    expect(excludedCheckbox).toBeChecked();
-    const row = excludedCheckbox.closest('tr');
-    expect(row).not.toBeNull();
-    expect(within(row as HTMLElement).getByText('Proposta AI: escludere')).toBeInTheDocument();
-
-    await userEvent.click(screen.getByRole('button', { name: 'Rifiuta' }));
-
-    await waitFor(() => {
-      expect(screen.queryByText('Proposta AI: escludere')).not.toBeInTheDocument();
-    });
-    expect(screen.getByRole('checkbox', { name: 'Seleziona FV scuola 1' })).toBeChecked();
+    const link = screen.getByRole('link', { name: /Apri Assistente AI/ });
+    expect(link).toHaveAttribute('href', '/assistente-ai');
+    expect(screen.queryByPlaceholderText(/Descrivi lo scenario/i)).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Chiedi all.assistente/i })
+    ).not.toBeInTheDocument();
   });
 
-  it('applica la proposta AI solo su richiesta esplicita', async () => {
-    stubApi({ aiPropose: PROPOSAL });
-    await renderReady();
-
-    await userEvent.click(screen.getByRole('button', { name: /^Apri$/i }));
-    await userEvent.type(
-      screen.getByPlaceholderText(/Descrivi lo scenario/i),
-      'riduci la CO2'
-    );
-    await userEvent.click(screen.getByRole('button', { name: /Chiedi all.assistente/i }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Applica allo scenario' }));
-
-    expect(screen.getByLabelText('Budget (EUR)')).toHaveValue(100_000);
+  it('applica la proposta accettata nella sezione Assistente AI', async () => {
+    mocks.locationState = { aiProposal: PROPOSAL };
+    stubApi();
+    renderPage();
+    await waitFor(() => {
+      expect(screen.getByLabelText('Budget (EUR)')).toHaveValue(100_000);
+    });
     expect(screen.getByLabelText('Obiettivo')).toHaveValue('CO2_REDUCTION');
     expect(screen.getByRole('checkbox', { name: 'Seleziona LED scuola 1' })).toBeChecked();
     expect(screen.getByRole('checkbox', { name: 'Seleziona FV scuola 1' })).not.toBeChecked();
     expect(screen.getByText('Proposta AI applicata')).toBeInTheDocument();
-    expect(mocks.navigate).not.toHaveBeenCalled();
+    expect(screen.getByText(/Proposta AI: 4 interventi da escludere/)).toBeInTheDocument();
   });
 
   it('invia il payload senza vincoli inventati, salva e naviga al risultato', async () => {

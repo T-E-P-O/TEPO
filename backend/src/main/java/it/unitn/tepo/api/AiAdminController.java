@@ -40,17 +40,18 @@ public class AiAdminController {
         return aiController.status();
     }
 
-    // Cambio provider attivo con una azione, senza reinserire la chiave.
-    @PostMapping("/{provider}/activate")
-    public AiController.AiStatusResponse activate(@PathVariable String provider) {
-        configService.activate(provider);
+    // Cambio configurazione attiva con una azione, senza reinserire la chiave.
+    // L'identificativo distingue più configurazioni dello stesso provider.
+    @PostMapping("/{id}/activate")
+    public AiController.AiStatusResponse activate(@PathVariable Long id) {
+        configService.activate(id);
         return aiController.status();
     }
 
     // Rimozione di una sola configurazione salvata.
-    @DeleteMapping("/{provider}")
-    public AiController.AiStatusResponse remove(@PathVariable String provider) {
-        configService.remove(provider);
+    @DeleteMapping("/{id}")
+    public AiController.AiStatusResponse remove(@PathVariable Long id) {
+        configService.remove(id);
         return aiController.status();
     }
 
@@ -90,9 +91,12 @@ public class AiAdminController {
 
     @JsonIgnoreProperties(ignoreUnknown = false)
     public record AiConfigRequest(
+            Long id,
             @NotBlank(message = "Provider mancante")
             @Size(max = 64, message = "Provider non valido")
             String provider,
+            @Size(max = 80, message = "Etichetta troppo lunga")
+            String label,
             @Size(max = 512, message = "Endpoint troppo lungo")
             String endpoint,
             @NotBlank(message = "Modello mancante")
@@ -104,8 +108,8 @@ public class AiAdminController {
             Boolean activate
     ) {
         AiConfigService.SaveCommand toCommand() {
-            return new AiConfigService.SaveCommand(provider, endpoint, model, apiKey,
-                    aggregateOnly, activate == null || activate);
+            return new AiConfigService.SaveCommand(id, provider, label, endpoint, model,
+                    apiKey, aggregateOnly, activate == null || activate);
         }
     }
 

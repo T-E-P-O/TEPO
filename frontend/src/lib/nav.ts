@@ -98,6 +98,19 @@ export const NAV_GROUPS: NavGroup[] = [
     ]
   },
   {
+    label: 'Assistente',
+    items: [
+      {
+        to: '/assistente-ai',
+        icon: 'ai',
+        label: 'Assistente AI',
+        title: 'Assistente AI',
+        number: '10',
+        description: 'Chat: domande su TEPO, parametri di scenario e spiegazione dei risultati.'
+      }
+    ]
+  },
+  {
     label: 'Amministrazione',
     items: [
       {
@@ -105,7 +118,7 @@ export const NAV_GROUPS: NavGroup[] = [
         icon: 'settings',
         label: 'Impostazioni AI',
         title: 'Impostazioni AI',
-        number: '10',
+        number: '11',
         description: 'Provider LLM, chiave API lato server e mascheramento dati.'
       }
     ]

@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.GetMapping;
  *
  * Consente al router frontend (React Router) di gestire la navigazione lato client
  * anche in caso di ricaricamento diretto (F5) o accesso a URL profondi
- * (es. /map, /buildings, /interventions, /scenario, /result, /compare, /sensitivity, /import, /ai-settings),
+ * (es. /map, /buildings, /interventions, /scenario, /result, /compare, /sensitivity, /import, /ai-settings, /assistente-ai),
  * garantendo che le risorse statiche (/logo/**, /fonts/**, /assets/**, favicon.ico)
  * e gli endpoint backend (/api/**, /v3/api-docs/**, /swagger-ui/**) siano serviti direttamente.
  */
@@ -31,7 +31,9 @@ public class SpaForwardController {
         "/sensitivity", "/sensitivity/**",
         "/sensibilita", "/sensibilita/**",
         "/import", "/import/**",
-        "/ai-settings", "/ai-settings/**"
+        "/ai-settings", "/ai-settings/**",
+        "/assistente-ai", "/assistente-ai/**",
+        "/ai-assistant", "/ai-assistant/**"
     })
     public String forwardSpa() {
         return "forward:/index.html";
