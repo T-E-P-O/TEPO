@@ -1,0 +1,262 @@
+/* Accesso demo e scelta dati: stessa carta/grafite del resto dell'app,
+   un solo accento, movimento solo per spiegare il cambio di passo. */
+
+.access {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-page);
+  color: var(--text-primary);
+}
+
+.access__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-5);
+  border-bottom: 1px solid var(--rule);
+}
+
+.access__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.access__brand strong {
+  font-family: var(--font-display);
+  font-size: var(--fs-lg);
+  letter-spacing: var(--tracking-wide);
+}
+
+.access__brand span {
+  color: var(--text-secondary);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.access__main {
+  flex: 1;
+  width: min(1080px, 100%);
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-5) var(--space-7);
+  animation: access-step var(--dur-3) var(--ease);
+}
+
+.access__main--login {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding-top: var(--space-7);
+  padding-bottom: var(--space-7);
+}
+
+@keyframes access-step {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.access__eyebrow {
+  margin: 0 0 var(--space-3);
+  color: var(--accent-ink);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: var(--tracking-wider);
+  text-transform: uppercase;
+}
+
+.access__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(56px, 12vw, 96px);
+  line-height: 1;
+  letter-spacing: var(--tracking-wide);
+}
+
+.access__heading {
+  margin: var(--space-3) 0 var(--space-2);
+  font-family: var(--font-display);
+  font-size: clamp(30px, 5vw, 40px);
+  line-height: var(--lh-tight);
+}
+
+.access__lead {
+  max-width: 620px;
+  margin: var(--space-4) 0 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-md);
+  line-height: var(--lh-relaxed);
+}
+
+.access__main--login .access__lead {
+  margin-top: var(--space-5);
+}
+
+.access__enter {
+  min-height: 64px;
+  margin-top: var(--space-6);
+  padding: var(--space-4) var(--space-6);
+  font-size: var(--fs-lg);
+}
+
+.access__note {
+  max-width: 520px;
+  margin: var(--space-5) 0 0;
+  color: var(--text-tertiary);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-relaxed);
+}
+
+.access__error {
+  margin: var(--space-4) 0 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--crit);
+  background: var(--crit-bg);
+  color: var(--text-primary);
+  font-size: var(--fs-sm);
+}
+
+.access__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  gap: var(--space-4);
+  margin-top: var(--space-6);
+}
+
+.access-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border: 1px solid var(--rule);
+  background: var(--surface-panel);
+}
+
+.access-card--demo {
+  border-top: 3px solid var(--accent);
+}
+
+.access-card--add {
+  border-style: dashed;
+  border-color: var(--rule-strong);
+}
+
+.access-card__kind {
+  margin: 0;
+  color: var(--accent-ink);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+}
+
+.access-card h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-xl);
+  line-height: var(--lh-tight);
+  overflow-wrap: anywhere;
+}
+
+.access-card__stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-5);
+  margin: 0;
+}
+
+.access-card__stats dt {
+  color: var(--text-tertiary);
+  font-size: var(--fs-xs);
+}
+
+.access-card__stats dd {
+  margin: var(--space-1) 0 0;
+  font-family: var(--font-num);
+  font-size: var(--fs-lg);
+  font-variant-numeric: tabular-nums;
+}
+
+.access-card__stats dd.access-card__date {
+  font-family: var(--font-ui);
+  font-size: var(--fs-sm);
+}
+
+.access-card__text {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-relaxed);
+}
+
+.access-card__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.access-card .btn {
+  margin-top: auto;
+  min-height: 44px;
+}
+
+.access__footer {
+  padding: var(--space-4) var(--space-5);
+  border-top: 1px solid var(--rule);
+  color: var(--text-tertiary);
+  font-size: var(--fs-xs);
+  text-align: center;
+}
+
+@media (max-width: 640px) {
+  .access__bar,
+  .access__main,
+  .access__footer {
+    padding-left: var(--space-4);
+    padding-right: var(--space-4);
+  }
+
+  .access__brand span {
+    display: none;
+  }
+
+  .access__enter {
+    width: 100%;
+  }
+
+  .access-card .btn {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .access__main {
+    animation: none;
+  }
+}
+
+.access .band__btn {
+  color: var(--text-primary);
+  border: 1px solid var(--rule-control);
+  background: transparent;
+}
+
+.access .band__btn:hover {
+  background: var(--surface-sunken);
+}
