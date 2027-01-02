@@ -6,6 +6,7 @@ const structure = readFileSync('src/styles/components-structure.css', 'utf8') as
 const responsive = readFileSync('src/styles/components-responsive.css', 'utf8') as string;
 const base = readFileSync('src/styles/base.css', 'utf8') as string;
 const shell = readFileSync('src/components/shell/AppShell.tsx', 'utf8') as string;
+const tokens = readFileSync('src/styles/tokens.css', 'utf8') as string;
 
 describe('navigazione e scroll', () => {
   it('hover sezione non selezionata: nessun cambiamento', () => {
@@ -27,6 +28,7 @@ describe('navigazione e scroll', () => {
     expect(responsive).toContain('mask-image: none;');
     expect(responsive).toContain('filter: none;');
     expect(responsive).toContain('color: var(--text-primary);');
+    expect(responsive).toContain('.rail__toggle {\n    display: none;');
   });
 
   it('scroll telefono: niente layout animato né terzo sticky su mobile', () => {
@@ -37,19 +39,22 @@ describe('navigazione e scroll', () => {
     expect(structure).toContain('--header-compact');
     expect(responsive).not.toContain('will-change');
     expect(structure).toContain('animation-timeline: scroll(root block);');
+    expect(tokens).toContain('--dur-slide: 360ms;');
+    expect(structure).toContain('page-slide-forward var(--dur-slide)');
+    expect(structure).toContain('page-slide-back var(--dur-slide)');
     expect(structure).not.toContain('html.scrolled');
     expect(structure).not.toContain('scale(calc(1 - var(--header-compact');
     expect(responsive).not.toContain('scale(calc(1 - var(--header-compact');
   });
 
-  it('fascia intestazione nera continua, titoli che si compattano davvero', () => {
+  it('intestazione in base al tema, titoli che si compattano davvero', () => {
     const head = structure.match(/\.page-head \{\n  position: sticky;([^}]*)\}/)?.[1] ?? '';
-    expect(head).toContain('background: var(--surface-band);');
-    expect(head).toContain('color: var(--on-band);');
+    expect(head).toContain('background: var(--surface-page);');
+    expect(head).toContain('color: var(--text-primary);');
+    expect(head).not.toContain('var(--surface-band)');
     expect(head).toContain('padding: calc(20px - var(--header-compact, 0) * 10px)');
     expect(structure).toContain('.page-head::before {');
     expect(structure).toContain('inset: 0 -100vw;');
-    expect(structure).not.toContain('background: var(--surface-page);\n}\n.page-head__main');
     // Dimensione e altezza si riducono con lo scroll, non solo opacity.
     expect(structure).toContain(
       'font-size: calc(clamp(28px, 2.8vw, 38px) - var(--header-compact, 0) * 14px);'
