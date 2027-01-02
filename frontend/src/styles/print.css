@@ -180,9 +180,14 @@
   /* Titolo compatto: l'intestazione porta già il nome del documento. */
   .page-head {
     position: static;
-    padding-bottom: 8px;
+    padding: 0 0 8px;
+    color: #17191c;
     border-bottom: 1px solid #6f6f6f;
     background: #ffffff;
+  }
+
+  .page-head::before {
+    display: none;
   }
 
   .page-head__eyebrow {
@@ -191,6 +196,7 @@
 
   .page-head h1 {
     margin-top: 0;
+    color: #17191c;
     font-size: 19pt;
     line-height: 1.1;
   }

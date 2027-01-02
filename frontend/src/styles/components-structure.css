@@ -176,6 +176,7 @@
 .rail {
   position: sticky;
   top: var(--band-h);
+  z-index: 30;
   display: flex;
   flex-direction: column;
   height: calc(100vh - var(--band-h));
@@ -332,7 +333,7 @@
 .main {
   min-width: 0;
   overflow-x: clip;
-  padding: var(--space-6) var(--space-7) var(--space-8);
+  padding: 0 var(--space-7) var(--space-8);
 }
 
 .main__inner {
@@ -551,52 +552,98 @@ html.rail-collapsed {
   padding: 11px 0;
 }
 
-/* Intestazione pagina: spazio ancorato, compattazione continua solo
-   transform/opacity proporzionale ai pixel scrollati. Nessuna soglia,
-   nessun cambio layout/font/display che faccia scattare il contenuto. */
+/* Intestazione pagina: fascia nera continua con la barra TEPO in
+   entrambi i temi, nessuna fascia bianca a nessuno scroll. Il nero
+   sborda a tutta la larghezza del contenuto (::before ritagliato dal
+   clip orizzontale di .main, la rail resta scoperta).
+   Compattazione vera e continua legata ai pixel scrollati (0..220):
+   padding, titolo, occhiello e sottotitolo si riducono di dimensione
+   e altezza in proporzione, ancorati in alto sotto la barra. Non e
+   solo trasparenza: a compattazione piena resta una fascia bassa con
+   il solo titolo. La variabile vive sull'intestazione, mai sulla
+   radice: aggiornarla su <html> invalidava lo stile dell'intero
+   documento a ogni frame di scroll (lag sulle pagine con tabelle). */
+@property --header-compact {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
 .page-head {
   position: sticky;
   top: var(--band-h);
   z-index: 25;
-  background: var(--surface-page);
+  align-items: center;
+  padding: calc(20px - var(--header-compact, 0) * 10px) 0
+    calc(16px - var(--header-compact, 0) * 8px);
+  color: var(--on-band);
+  background: var(--surface-band);
+  border-bottom: 1px solid var(--band-rule);
 }
-.page-head__main,
-.page-head__actions {
-  transform: translate3d(0, calc(var(--header-compact, 0) * -4px), 0);
+.page-head::before {
+  content: "";
+  position: absolute;
+  inset: 0 -100vw;
+  z-index: -1;
+  background: var(--surface-band);
 }
-.page-head__eyebrow,
+.page-head__eyebrow {
+  color: var(--band-label);
+  font-size: calc((1 - var(--header-compact, 0)) * var(--fs-micro));
+  line-height: calc((1 - var(--header-compact, 0)) * 1.45);
+  opacity: calc(1 - var(--header-compact, 0));
+}
+.page-head__eyebrow::before {
+  height: calc((1 - var(--header-compact, 0)) * 2px);
+}
+.page-head h1 {
+  color: var(--on-band);
+  margin-top: calc((1 - var(--header-compact, 0)) * var(--space-2));
+  font-size: calc(clamp(28px, 2.8vw, 38px) - var(--header-compact, 0) * 14px);
+}
 .page-head__sub {
-  opacity: calc(1 - var(--header-compact, 0) * 0.72);
+  color: var(--band-label);
+  margin-top: calc((1 - var(--header-compact, 0)) * var(--space-2));
+  font-size: calc((1 - var(--header-compact, 0)) * var(--fs-md));
+  line-height: calc((1 - var(--header-compact, 0)) * 1.45);
+  opacity: calc(1 - var(--header-compact, 0) * 1.4);
 }
+/* Azioni leggibili sul nero in Chiaro e Scuro. */
+.page-head .btn--primary {
+  color: var(--surface-band);
+  background: var(--on-band);
+  border-color: var(--on-band);
+}
+.page-head .btn--primary:hover:not(:disabled) {
+  color: var(--on-accent);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.page-head .btn--secondary {
+  color: var(--on-band);
+  background: var(--band-control);
+  border-color: var(--band-rule);
+}
+.page-head .btn--secondary:hover:not(:disabled) {
+  background: var(--band-control-hover);
+}
+.page-head .btn--ghost {
+  color: var(--on-band);
+}
+/* Compattazione guidata dallo scroll dal browser, senza listener JS:
+   niente doppio binario JS + timeline che si contendono i frame. */
 @supports (animation-timeline: scroll()) {
-  .page-head__main,
-  .page-head__actions {
-    animation: header-rise linear both;
+  .page-head {
+    animation: header-compact linear both;
     animation-timeline: scroll(root block);
-    animation-range: 0px 160px;
-  }
-  .page-head__eyebrow,
-  .page-head__sub {
-    animation: header-fade linear both;
-    animation-timeline: scroll(root block);
-    animation-range: 0px 160px;
+    animation-range: 0px 220px;
   }
 }
-@keyframes header-rise {
-  from { transform: translate3d(0, 0, 0); }
-  to { transform: translate3d(0, -4px, 0); }
-}
-@keyframes header-fade {
-  from { opacity: 1; }
-  to { opacity: 0.28; }
+@keyframes header-compact {
+  from { --header-compact: 0; }
+  to { --header-compact: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .page-head__main,
-  .page-head__actions,
-  .page-head__eyebrow,
-  .page-head__sub {
+  .page-head {
     animation: none;
-    transform: none;
-    opacity: 1;
   }
 }

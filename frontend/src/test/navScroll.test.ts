@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 const structure = readFileSync('src/styles/components-structure.css', 'utf8') as string;
 const responsive = readFileSync('src/styles/components-responsive.css', 'utf8') as string;
 const base = readFileSync('src/styles/base.css', 'utf8') as string;
+const shell = readFileSync('src/components/shell/AppShell.tsx', 'utf8') as string;
 
 describe('navigazione e scroll', () => {
   it('hover sezione non selezionata: nessun cambiamento', () => {
@@ -33,10 +34,35 @@ describe('navigazione e scroll', () => {
     expect(structure).not.toContain('transition: font-size');
     expect(responsive).toContain('.page-head {\n    position: static;');
     expect(base).not.toContain('text-rendering: optimizeLegibility;');
-    expect(responsive).toContain('--header-compact');
+    expect(structure).toContain('--header-compact');
     expect(responsive).not.toContain('will-change');
-    expect(responsive).toContain('animation-timeline: scroll(root block);');
+    expect(structure).toContain('animation-timeline: scroll(root block);');
     expect(structure).not.toContain('html.scrolled');
+    expect(structure).not.toContain('scale(calc(1 - var(--header-compact');
     expect(responsive).not.toContain('scale(calc(1 - var(--header-compact');
+  });
+
+  it('fascia intestazione nera continua, titoli che si compattano davvero', () => {
+    const head = structure.match(/\.page-head \{\n  position: sticky;([^}]*)\}/)?.[1] ?? '';
+    expect(head).toContain('background: var(--surface-band);');
+    expect(head).toContain('color: var(--on-band);');
+    expect(head).toContain('padding: calc(20px - var(--header-compact, 0) * 10px)');
+    expect(structure).toContain('.page-head::before {');
+    expect(structure).toContain('inset: 0 -100vw;');
+    expect(structure).not.toContain('background: var(--surface-page);\n}\n.page-head__main');
+    // Dimensione e altezza si riducono con lo scroll, non solo opacity.
+    expect(structure).toContain(
+      'font-size: calc(clamp(28px, 2.8vw, 38px) - var(--header-compact, 0) * 14px);'
+    );
+    expect(structure).toContain('animation-range: 0px 220px;');
+    expect(structure).toContain('@property --header-compact');
+  });
+
+  it('scroll fluido: variabile mai sulla radice, niente doppio binario', () => {
+    expect(shell).not.toContain('documentElement.style.setProperty');
+    expect(shell).toContain("CSS.supports?.('animation-timeline: scroll()')");
+    expect(shell).toContain("querySelector<HTMLElement>('.page-head')");
+    expect(structure).not.toContain('header-rise');
+    expect(responsive).not.toContain('band-rise');
   });
 });
