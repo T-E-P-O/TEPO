@@ -6,7 +6,7 @@
   }
 
   .main {
-    padding: var(--space-5) var(--space-5) var(--space-7);
+    padding: 0 var(--space-5) var(--space-7);
   }
 
   .band__word span {
@@ -184,32 +184,9 @@
     font-size: 8px;
   }
 
-  /* Compattazione continua ancorata: solo translate/opacity, niente
-     scale sul testo (flicker/raster) e niente transform sui link nav,
-     così indicatore e nomi restano fermi e leggibili. */
-  .band__brand,
-  .band__actions {
-    transform: translate3d(0, calc(var(--header-compact, 0) * -2px), 0);
-  }
-  @supports (animation-timeline: scroll()) {
-    .band__brand,
-    .band__actions {
-      animation: band-rise linear both;
-      animation-timeline: scroll(root block);
-      animation-range: 0px 160px;
-    }
-  }
-  @keyframes band-rise {
-    from { transform: translate3d(0, 0, 0); }
-    to { transform: translate3d(0, -2px, 0); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .band__brand,
-    .band__actions {
-      animation: none;
-      transform: none;
-    }
-  }
+  /* Niente terzo sticky e niente micro-spostamento della barra su
+     mobile: l'intestazione nera si compatta mentre scorre via sotto
+     fascia e navigazione (regole in components-structure.css). */
 }
 
 @media (max-width: 720px) {
@@ -220,7 +197,7 @@
   }
 
   .main {
-    padding: var(--space-4) var(--space-3) var(--space-6);
+    padding: 0 var(--space-3) var(--space-6);
   }
 
   .page-head {
@@ -286,6 +263,6 @@
   }
 
   .page-head h1 {
-    font-size: 26px;
+    font-size: calc(26px - var(--header-compact, 0) * 8px);
   }
 }

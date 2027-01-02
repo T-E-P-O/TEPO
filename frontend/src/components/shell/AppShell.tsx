@@ -72,23 +72,24 @@ export function AppShell({ children }: { children: ReactNode }) {
     previousNavIndex.current = navIndex;
   }, [location.pathname, navIndex]);
 
-  // Compattazione scroll-linked graduale: progresso 0..1 proporzionale
-  // allo scroll, consumato solo da transform/opacity (spazio ancorato,
-  // niente layout). rAF coalesciato; reduced-motion: stato finale subito.
+  // Compattazione dell'intestazione: la guida il browser con la
+  // scroll timeline (CSS). Questo listener e solo il ripiego per i
+  // browser senza scroll timeline, e scrive la variabile sulla sola
+  // intestazione: su <html> invalidava lo stile dell'intero documento
+  // a ogni frame, ed e la causa del lag di scroll sulle pagine lunghe.
+  // Reduced-motion: nessuna compattazione, intestazione intera.
   useEffect(() => {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    if (typeof CSS !== 'undefined' && CSS.supports?.('animation-timeline: scroll()')) return;
     let queued = false;
     let last = -1;
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const apply = () => {
-      const progress = reduced
-        ? 0
-        : Math.min(1, Math.max(0, window.scrollY / 160));
+      const progress = Math.min(1, Math.max(0, window.scrollY / 220));
       if (Math.abs(progress - last) < 0.001) return;
       last = progress;
-      document.documentElement.style.setProperty(
-        '--header-compact',
-        progress.toFixed(3)
-      );
+      document
+        .querySelector<HTMLElement>('.page-head')
+        ?.style.setProperty('--header-compact', progress.toFixed(3));
     };
     apply();
     const onScroll = () => {
@@ -100,11 +101,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       });
     };
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => {
-      window.removeEventListener('scroll', onScroll);
-      document.documentElement.style.removeProperty('--header-compact');
-    };
-  }, []);
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [location.pathname]);
 
   // Comandi rapidi: Ctrl/Cmd + K.
   useEffect(() => {
