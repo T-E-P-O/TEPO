@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import type { IconName } from '../ui/Icon';
 import { Icon } from '../ui/Icon';
 import { useTheme } from '../../hooks/useTheme';
 import { useToast } from '../ui/Toast';
 import { clearAll } from '../../services/scenarioStore';
-import { NAV_ITEMS } from '../../lib/nav';
+import { findNavItem, NAV_ITEMS } from '../../lib/nav';
 import {
   paletteScrollTop,
   type PaletteScrollDirection
@@ -28,6 +28,7 @@ type CommandPaletteProps = {
 
 export function CommandPalette({ open, onClose }: CommandPaletteProps) {
   const navigate = useNavigate();
+  const location = useLocation();
   const toast = useToast();
   const { theme, toggle } = useTheme();
   const [query, setQuery] = useState('');
@@ -38,6 +39,8 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
   const directionRef = useRef<PaletteScrollDirection>(0);
   const lastPointerMoveRef = useRef(0);
   const wasOpenRef = useRef(false);
+  const initialScrollRef = useRef(false);
+  const previousQueryRef = useRef('');
 
   const commands = useMemo<Command[]>(() => {
     const navigation: Command[] = NAV_ITEMS.map((item) => ({
@@ -108,6 +111,19 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
     return [...navigation, ...actions];
   }, [navigate, theme, toggle, toast]);
 
+  const initialIndex = useMemo(() => {
+    const aliases: Record<string, string> = {
+      '/mappa': '/map',
+      '/edifici': '/buildings',
+      '/interventi': '/interventions',
+      '/risultato': '/result',
+      '/confronto': '/compare',
+      '/sensibilita': '/sensitivity'
+    };
+    const current = findNavItem(aliases[location.pathname] ?? location.pathname);
+    return Math.max(0, NAV_ITEMS.findIndex((item) => item.to === current.to));
+  }, [location.pathname]);
+
   const filtered = useMemo(() => {
     const normalized = query.trim().toLowerCase();
     if (!normalized) return commands;
@@ -128,8 +144,8 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
       wasOpenRef.current = true;
       setQuery('');
       directionRef.current = 0;
-      setSelected(0);
-      listRef.current?.scrollTo?.({ top: 0 });
+      initialScrollRef.current = true;
+      setSelected(initialIndex);
       timer = window.setTimeout(() => inputRef.current?.focus(), 10);
     }
     const onEscape = (event: KeyboardEvent) => {
@@ -140,13 +156,33 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
       if (timer !== undefined) window.clearTimeout(timer);
       window.removeEventListener('keydown', onEscape);
     };
-  }, [open, onClose]);
+  }, [initialIndex, open, onClose]);
 
   useEffect(() => {
+    if (previousQueryRef.current === query) return;
+    previousQueryRef.current = query;
     directionRef.current = 0;
     setSelected(0);
     listRef.current?.scrollTo?.({ top: 0 });
   }, [query]);
+
+  useEffect(() => {
+    if (!open || !initialScrollRef.current || selected !== initialIndex) return;
+    const list = listRef.current;
+    const target = itemRefs.current[selected];
+    if (!list || !target) return;
+    initialScrollRef.current = false;
+    const listRect = list.getBoundingClientRect();
+    const targetRect = target.getBoundingClientRect();
+    const targetTop = list.scrollTop + targetRect.top - listRect.top;
+    const centered =
+      targetTop - (list.clientHeight - targetRect.height) / 2;
+    const max = Math.max(0, list.scrollHeight - list.clientHeight);
+    list.scrollTo?.({
+      top: Math.min(Math.max(centered, 0), max),
+      behavior: 'auto'
+    });
+  }, [initialIndex, open, selected]);
 
   useEffect(() => {
     if (!open || directionRef.current === 0) return;
