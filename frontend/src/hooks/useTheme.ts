@@ -55,26 +55,42 @@ export function useTheme(): {
     (x?: number, y?: number) => {
       const next: Theme =
         document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      const startViewTransition = (
+        document as Document & {
+          startViewTransition?: (callback: () => void) => {
+            ready: Promise<void>;
+            finished: Promise<void>;
+          };
+        }
+      ).startViewTransition;
       const apply = () => {
         // Niente sfumature ordinarie durante il cambio: colori insieme.
         document.documentElement.classList.add('theme-switching');
         setTheme(next);
-        requestAnimationFrame(() =>
+        if (reduced || !startViewTransition) {
           requestAnimationFrame(() =>
-            document.documentElement.classList.remove('theme-switching')
-          )
-        );
-      };
-      const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-      const startViewTransition = (
-        document as Document & {
-          startViewTransition?: (callback: () => void) => { ready: Promise<void> };
+            requestAnimationFrame(() =>
+              document.documentElement.classList.remove('theme-switching')
+            )
+          );
         }
-      ).startViewTransition;
+      };
       const cx = x ?? window.innerWidth / 2;
       const cy = y ?? window.innerHeight / 2;
       if (!reduced && startViewTransition) {
+        // Il nuovo snapshot nasce già ritagliato a raggio zero: senza
+        // questa regola resta visibile un frame intero prima che
+        // l'animazione JS parta, cioè il flash del tema finale.
+        document.documentElement.style.setProperty('--theme-reveal-x', `${cx}px`);
+        document.documentElement.style.setProperty('--theme-reveal-y', `${cy}px`);
+        document.documentElement.classList.add('theme-reveal');
         const transition = startViewTransition.call(document, apply);
+        const cleanup = () => {
+          document.documentElement.classList.remove('theme-reveal', 'theme-switching');
+          document.documentElement.style.removeProperty('--theme-reveal-x');
+          document.documentElement.style.removeProperty('--theme-reveal-y');
+        };
         transition.ready
           .then(() => {
             const radius = Math.hypot(
@@ -91,7 +107,8 @@ export function useTheme(): {
               { duration: 560, easing: 'linear', pseudoElement: '::view-transition-new(root)' }
             );
           })
-          .catch(() => undefined);
+          .catch(cleanup);
+        transition.finished.then(cleanup).catch(cleanup);
       } else {
         apply();
       }

@@ -284,6 +284,14 @@ samp {
   z-index: 1;
 }
 
+/* Snapshot nuovo nascosto dal primo frame: il reveal parte da raggio
+   zero, mai un flash del tema finale prima dell'animazione. */
+.theme-reveal::view-transition-new(root) {
+  clip-path: circle(
+    0px at var(--theme-reveal-x, 50%) var(--theme-reveal-y, 50%)
+  );
+}
+
 ::view-transition-old(root) {
   z-index: 0;
 }
