@@ -7,6 +7,7 @@ import { formatDateTime } from '../../lib/format';
 import { StatusBand } from './StatusBand';
 import { SideNav } from './SideNav';
 import { CommandPalette } from './CommandPalette';
+import { scheduleIdlePreload } from '../../lib/routes';
 
 function ProvenanceFooter() {
   const session = useSession();
@@ -58,6 +59,14 @@ export function AppShell({ children }: { children: ReactNode }) {
         ? 'forward'
         : 'back';
   const [commandOpen, setCommandOpen] = useState(false);
+
+  // Precarico in idle dopo il primo render: chunk e dati delle altre
+  // sezioni arrivano senza bloccare l'avvio.
+  useEffect(() => {
+    scheduleIdlePreload(location.pathname);
+    // Solo al primo montaggio: la sezione corrente e quella iniziale.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Titolo documento e focus sul contenuto a ogni cambio rotta.
   useEffect(() => {

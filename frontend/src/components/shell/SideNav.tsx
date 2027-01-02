@@ -15,7 +15,7 @@ import {
 import type { ContextMenuState } from '../ui/ContextMenu';
 import { useContextActions } from '../../hooks/useContextActions';
 import { Icon, IconSwap } from '../ui/Icon';
-import { prefetchRoute } from '../../services/api';
+import { preloadRoute } from '../../lib/routes';
 
 const RAIL_KEY = 'tepo:rail-collapsed';
 
@@ -115,8 +115,10 @@ export function SideNav() {
               end={item.to === '/'}
               className={({ isActive }) => `rail__link${isActive ? ' is-active' : ''}`}
               title={collapsed ? item.label : item.description}
-              onMouseEnter={() => prefetchRoute(item.to)}
-              onFocus={() => prefetchRoute(item.to)}
+              onMouseEnter={() => preloadRoute(item.to)}
+              onFocus={() => preloadRoute(item.to)}
+              onTouchStart={() => preloadRoute(item.to, true)}
+              onPointerDown={() => preloadRoute(item.to, true)}
             >
               <Icon name={item.icon} size={15} className="rail__icon" />
               <span className="rail__text">{item.label}</span>

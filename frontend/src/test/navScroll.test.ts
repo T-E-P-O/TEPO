@@ -35,7 +35,10 @@ describe('navigazione e scroll', () => {
   it('scroll telefono: niente layout animato né terzo sticky su mobile', () => {
     expect(structure).not.toContain('transition: padding');
     expect(structure).not.toContain('transition: font-size');
-    expect(responsive).toContain('.page-head {\n    position: static;');
+    // Relative e non static: con static il ::before opaco si ancora a
+    // .page-slide e vela tutta la pagina su telefono.
+    expect(responsive).toContain('.page-head {\n    position: relative;');
+    expect(responsive).not.toContain('.page-head {\n    position: static;');
     expect(base).not.toContain('text-rendering: optimizeLegibility;');
     expect(structure).toContain('--header-compact');
     expect(responsive).not.toContain('will-change');

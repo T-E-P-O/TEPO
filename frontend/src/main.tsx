@@ -1,20 +1,23 @@
-import React from 'react';
+import React, { Suspense } from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import Dashboard from './pages/Dashboard';
-import MapPage from './pages/MapPage';
-import BuildingsPage from './pages/BuildingsPage';
-import InterventionsPage from './pages/InterventionsPage';
-import ScenarioBuilder from './pages/ScenarioBuilder';
-import ResultPage from './pages/ResultPage';
-import ComparePage from './pages/ComparePage';
-import ImportPage from './pages/ImportPage';
-import SensitivityPage from './pages/SensitivityPage';
-import AiSettingsPage from './pages/AiSettingsPage';
-import AiAssistantPage from './pages/AiAssistantPage';
-import NotFoundPage from './pages/NotFoundPage';
+import {
+  AiAssistantPage,
+  AiSettingsPage,
+  BuildingsPage,
+  ComparePage,
+  DashboardPage,
+  ImportPage,
+  InterventionsPage,
+  MapPage,
+  NotFoundPage,
+  ResultPage,
+  ScenarioPage,
+  SensitivityPage
+} from './lib/routes';
 import { AppShell } from './components/shell/AppShell';
 import { ToastProvider } from './components/ui/Toast';
+import { LoadingBlock } from './components/ui/primitives';
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/components-structure.css';
@@ -31,27 +34,29 @@ function App() {
     <BrowserRouter>
       <ToastProvider>
         <AppShell>
-          <Routes>
-            <Route path="/" element={<Dashboard />} />
-            <Route path="/map" element={<MapPage />} />
-            <Route path="/buildings" element={<BuildingsPage />} />
-            <Route path="/interventions" element={<InterventionsPage />} />
-            <Route path="/scenario" element={<ScenarioBuilder />} />
-            <Route path="/result" element={<ResultPage />} />
-            <Route path="/compare" element={<ComparePage />} />
-            <Route path="/sensitivity" element={<SensitivityPage />} />
-            <Route path="/import" element={<ImportPage />} />
-            <Route path="/assistente-ai" element={<AiAssistantPage />} />
-            <Route path="/ai-assistant" element={<AiAssistantPage />} />
-            <Route path="/ai-settings" element={<AiSettingsPage />} />
-            <Route path="/mappa" element={<Navigate to="/map" replace />} />
-            <Route path="/edifici" element={<Navigate to="/buildings" replace />} />
-            <Route path="/interventi" element={<Navigate to="/interventions" replace />} />
-            <Route path="/risultato" element={<Navigate to="/result" replace />} />
-            <Route path="/confronto" element={<Navigate to="/compare" replace />} />
-            <Route path="/sensibilita" element={<Navigate to="/sensitivity" replace />} />
-            <Route path="*" element={<NotFoundPage />} />
-          </Routes>
+          <Suspense fallback={<LoadingBlock label="Caricamento sezione" />}>
+            <Routes>
+              <Route path="/" element={<DashboardPage />} />
+              <Route path="/map" element={<MapPage />} />
+              <Route path="/buildings" element={<BuildingsPage />} />
+              <Route path="/interventions" element={<InterventionsPage />} />
+              <Route path="/scenario" element={<ScenarioPage />} />
+              <Route path="/result" element={<ResultPage />} />
+              <Route path="/compare" element={<ComparePage />} />
+              <Route path="/sensitivity" element={<SensitivityPage />} />
+              <Route path="/import" element={<ImportPage />} />
+              <Route path="/assistente-ai" element={<AiAssistantPage />} />
+              <Route path="/ai-assistant" element={<AiAssistantPage />} />
+              <Route path="/ai-settings" element={<AiSettingsPage />} />
+              <Route path="/mappa" element={<Navigate to="/map" replace />} />
+              <Route path="/edifici" element={<Navigate to="/buildings" replace />} />
+              <Route path="/interventi" element={<Navigate to="/interventions" replace />} />
+              <Route path="/risultato" element={<Navigate to="/result" replace />} />
+              <Route path="/confronto" element={<Navigate to="/compare" replace />} />
+              <Route path="/sensibilita" element={<Navigate to="/sensitivity" replace />} />
+              <Route path="*" element={<NotFoundPage />} />
+            </Routes>
+          </Suspense>
         </AppShell>
       </ToastProvider>
     </BrowserRouter>
