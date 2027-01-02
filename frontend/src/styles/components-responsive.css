@@ -130,9 +130,13 @@
   }
 
   /* Terzo sticky (intestazione pagina) fuori su mobile: restano fascia
-     e navigazione, meno repaint a ogni frame di scroll. */
+     e navigazione, meno repaint a ogni frame di scroll. Relative, non
+     static: il ::before opaco dell'intestazione deve ancorarsi a lei,
+     altrimenti si ancora a .page-slide e copre tutta la pagina. */
   .page-head {
-    position: static;
+    position: relative;
+    top: auto;
+    z-index: 1;
   }
 
 
