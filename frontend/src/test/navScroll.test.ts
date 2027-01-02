@@ -69,7 +69,8 @@ describe('navigazione e scroll', () => {
   });
 
   it('switch tema lento e lineare, stessa durata da ogni ingresso', () => {
-    expect(themeHook).toContain("duration: 560, easing: 'linear'");
+    expect(themeHook).toContain('duration: 560');
+    expect(themeHook).toContain("easing: 'linear'");
     expect(themeHook).not.toContain('duration: 320');
     expect(themeHook).toContain('window.innerWidth / 2');
     // Niente flash: snapshot nuovo ritagliato a raggio zero da CSS
@@ -81,6 +82,9 @@ describe('navigazione e scroll', () => {
       themeHook.indexOf('startViewTransition.call(document, apply)')
     );
     expect(themeHook).toContain('transition.finished.then(cleanup)');
+    // Niente flash finale: fill forwards tiene il cerchio pieno fino
+    // alla rimozione della view transition.
+    expect(themeHook).toContain("fill: 'forwards'");
   });
 
   it('scroll fluido: variabile mai sulla radice, niente doppio binario', () => {

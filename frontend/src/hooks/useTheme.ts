@@ -104,7 +104,16 @@ export function useTheme(): {
                   `circle(${radius}px at ${cx}px ${cy}px)`
                 ]
               },
-              { duration: 560, easing: 'linear', pseudoElement: '::view-transition-new(root)' }
+              {
+                duration: 560,
+                easing: 'linear',
+                // Senza fill, a fine animazione il clip torna al raggio
+                // zero CSS per un frame prima della cleanup: flash del
+                // tema precedente. Forwards tiene il cerchio pieno finché
+                // la view transition non viene rimossa.
+                fill: 'forwards',
+                pseudoElement: '::view-transition-new(root)'
+              }
             );
           })
           .catch(cleanup);
