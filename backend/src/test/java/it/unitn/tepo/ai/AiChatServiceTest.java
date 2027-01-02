@@ -18,7 +18,7 @@ class AiChatServiceTest {
 
     private AiAssistant assistant() {
         return text -> new ScenarioProposal(20_000_000L, Objective.ENERGY_SAVING,
-                List.of("OPT-001"), "Proposta di test.",
+                List.of("OPT-001"), null, List.of(), List.of(), "Proposta di test.",
                 ScenarioProposal.ProposalSource.RULE_BASED, List.of(), List.of(), true);
     }
 
@@ -70,6 +70,28 @@ class AiChatServiceTest {
         assertEquals(AiChatService.Intent.SPIEGAZIONE, answer.intent());
         assertNotNull(answer.explanation());
         assertNull(answer.proposal());
+    }
+
+    @Test
+    void frasiEsatteLedgerInstradateCorrettamente() {
+        for (String q : List.of(
+                "Perché sono stati scelti proprio quegli interventi per la selezione?",
+                "Quale intervento scelto costa di più?",
+                "Qual è il tempo di rientro medio?",
+                "Perché gli altri interventi sono stati esclusi?")) {
+            var answer = local().chat(q, "run-1");
+            assertEquals(AiChatService.Intent.SPIEGAZIONE, answer.intent(), q);
+            assertNotNull(answer.explanation(), q);
+        }
+        for (String q : List.of(
+                "Escludi le scuole, scenario 400.000 euro",
+                "Includi obbligatoriamente l'intervento più costoso",
+                "Budget 500.000 euro, obiettivo CO2, massimo 20 interventi")) {
+            var answer = local().chat(q, "run-1");
+            assertEquals(AiChatService.Intent.PARAMETRI, answer.intent(), q);
+            assertNotNull(answer.proposal(), q);
+            assertTrue(answer.warnings().isEmpty(), q);
+        }
     }
 
     @Test

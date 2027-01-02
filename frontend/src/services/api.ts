@@ -35,9 +35,16 @@ export class ApiError extends Error {
   }
 }
 
-function withTimeout(timeoutMs: number): { signal: AbortSignal; cancel: () => void } {
+function withTimeout(
+  timeoutMs: number,
+  externalSignal?: AbortSignal
+): { signal: AbortSignal; cancel: () => void } {
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  if (externalSignal) {
+    if (externalSignal.aborted) controller.abort();
+    else externalSignal.addEventListener('abort', () => controller.abort(), { once: true });
+  }
   return {
     signal: controller.signal,
     cancel: () => window.clearTimeout(timer)
@@ -64,10 +71,10 @@ async function readErrorDetail(response: Response): Promise<string> {
 async function request<T>(
   path: string,
   init: RequestInit = {},
-  options: { timeoutMs?: number; errorPrefix: string }
+  options: { timeoutMs?: number; errorPrefix: string; signal?: AbortSignal }
 ): Promise<T> {
-  const { timeoutMs = 15_000, errorPrefix } = options;
-  const { signal, cancel } = withTimeout(timeoutMs);
+  const { timeoutMs = 15_000, errorPrefix, signal: externalSignal } = options;
+  const { signal, cancel } = withTimeout(timeoutMs, externalSignal);
 
   try {
     const response = await fetch(path, { ...init, signal });
@@ -83,6 +90,9 @@ async function request<T>(
   } catch (error) {
     if (error instanceof ApiError) throw error;
     if (error instanceof DOMException && error.name === 'AbortError') {
+      if (externalSignal?.aborted) {
+        throw new ApiError(`${errorPrefix}: attesa annullata.`, 0, 'aborted');
+      }
       throw new ApiError(`${errorPrefix}: tempo di risposta scaduto.`, 0, 'timeout');
     }
     const message = error instanceof Error ? error.message : 'errore di rete sconosciuto';
@@ -236,12 +246,13 @@ export function prefetchAllData(): void {
 
 export function optimizeScenario(
   scenarioId: string,
-  payload: OptimizePayload
+  payload: OptimizePayload,
+  signal?: AbortSignal
 ): Promise<OptimizationResult> {
   return request<OptimizationResult>(
     `${BASE}/scenarios/${encodeURIComponent(scenarioId)}/optimize`,
     jsonBody(payload),
-    { timeoutMs: 90_000, errorPrefix: 'Errore ottimizzazione' }
+    { timeoutMs: 90_000, errorPrefix: 'Errore ottimizzazione', signal }
   ).then((result) => {
     invalidateDataCache(['runs']);
     return result;

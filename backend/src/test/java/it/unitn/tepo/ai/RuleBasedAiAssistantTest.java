@@ -126,4 +126,46 @@ class RuleBasedAiAssistantTest {
         assertEquals(Objective.ENERGY_SAVING, p.objective());
         assertTrue(p.missingInformation().isEmpty());
     }
+
+    private InterventionOption option(String id, String name, long costCents) {
+        InterventionOption option = new InterventionOption();
+        option.setId(id);
+        option.setName(name);
+        option.setBuildingId("BLD-" + id);
+        option.setInvestmentCostCents(costCents);
+        return option;
+    }
+
+    @Test
+    void massimoInterventiEstrattoEApplicabileConConsenso() {
+        ScenarioProposal p = assistant.propose(
+                "Budget 500.000 euro, obiettivo CO2, massimo 20 interventi");
+        assertEquals(20, p.maxNumber());
+        assertTrue(p.explanation().contains("Applica in Scenario"), p.explanation());
+        assertTrue(p.warnings().isEmpty());
+    }
+
+    @Test
+    void escludiScuoleRimuoveCandidatiScuola() {
+        when(repo.findAll()).thenReturn(List.of(
+                option("OPT-001", "LED Scuola demo 1", 100_000),
+                option("OPT-002", "Fotovoltaico Biblioteca demo 5", 200_000)));
+        ScenarioProposal p = assistant.propose("Escludi le scuole, scenario 400.000 euro");
+        assertEquals(List.of("OPT-002"), p.candidateOptionIds());
+        assertEquals(List.of("OPT-001"), p.excludeOptionIds());
+        assertEquals(40_000_000L, p.budgetCents());
+    }
+
+    @Test
+    void includiObbligatoriamentePiuCostosoNominatoEFattibile() {
+        when(repo.findAll()).thenReturn(List.of(
+                option("OPT-001", "LED Scuola demo 1", 100_000),
+                option("OPT-200", "Pompa di calore Scuola demo 67", 5_440_000)));
+        ScenarioProposal p = assistant.propose(
+                "Budget 500.000 euro, includi obbligatoriamente l'intervento più costoso");
+        assertEquals(List.of("OPT-200"), p.includeOptionIds());
+        assertTrue(p.explanation().contains("OPT-200"), p.explanation());
+        assertTrue(p.explanation().contains("54.400"), p.explanation());
+        assertTrue(p.explanation().contains("entro il budget"), p.explanation());
+    }
 }

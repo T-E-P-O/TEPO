@@ -332,7 +332,10 @@ describe('ScenarioBuilder', () => {
 
     await userEvent.click(optimizeButton());
 
-    expect(await screen.findByText('Ottimizzazione in corso…')).toBeInTheDocument();
+    expect(await screen.findByText(/solver al lavoro/)).toBeInTheDocument();
+    expect(screen.getByText(/ricerca soluzione e prova di ottimalità/)).toBeInTheDocument();
+    expect(screen.getByText(/candidati · budget/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Annulla attesa' })).toBeInTheDocument();
     expect(optimizeButton()).toBeDisabled();
 
     resolveOptimize({ ok: true, json: () => Promise.resolve(RESULT) });

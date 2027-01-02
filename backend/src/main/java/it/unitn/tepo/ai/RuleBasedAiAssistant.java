@@ -1,10 +1,20 @@
 package it.unitn.tepo.ai;
 
+import it.unitn.tepo.application.BuildingRepository;
 import it.unitn.tepo.application.InterventionOptionRepository;
+import it.unitn.tepo.domain.Building;
+import it.unitn.tepo.domain.InterventionOption;
+import org.springframework.beans.factory.annotation.Autowired;
 import it.unitn.tepo.domain.Objective;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -28,9 +38,17 @@ public class RuleBasedAiAssistant implements AiAssistant {
             Pattern.CASE_INSENSITIVE);
 
     private final InterventionOptionRepository optionRepo;
+    private final BuildingRepository buildingRepo;
 
-    public RuleBasedAiAssistant(InterventionOptionRepository optionRepo) {
+    @Autowired
+    public RuleBasedAiAssistant(InterventionOptionRepository optionRepo,
+                                BuildingRepository buildingRepo) {
         this.optionRepo = optionRepo;
+        this.buildingRepo = buildingRepo;
+    }
+
+    RuleBasedAiAssistant(InterventionOptionRepository optionRepo) {
+        this(optionRepo, null);
     }
 
     @Override
@@ -48,24 +66,103 @@ public class RuleBasedAiAssistant implements AiAssistant {
             missing.add("Obiettivo: risparmio energetico, risparmio economico o riduzione della CO2?");
         }
 
-        String explanation = missing.isEmpty()
-                ? "Ho letto budget e obiettivo dalla tua richiesta. Controllali prima di applicare."
-                : "Ho letto solo una parte della richiesta: completa i dati mancanti qui sotto.";
-
-        List<String> ids = optionRepo.findAll().stream()
-                .map(o -> o.getId())
+        List<InterventionOption> options = optionRepo.findAll();
+        Integer maxNumber = extractMaxNumber(lower);
+        List<String> excludeIds = excludeSchoolIds(lower, options);
+        List<String> includeIds = new ArrayList<>();
+        List<String> warnings = new ArrayList<>();
+        String forcedNote = "";
+        if (wantsForcedMostExpensive(lower) && !options.isEmpty()) {
+            InterventionOption forced = options.stream()
+                    .max(Comparator.comparingLong(InterventionOption::getInvestmentCostCents))
+                    .orElseThrow();
+            includeIds.add(forced.getId());
+            excludeIds.remove(forced.getId());
+            long cost = forced.getInvestmentCostCents();
+            boolean feasibleAlone = parsedBudget.isEmpty() || cost <= parsedBudget.get();
+            forcedNote = " Inclusione obbligatoria: " + forced.getName() + " (" + forced.getId()
+                    + "), costo " + eur(cost) + (parsedBudget.isPresent()
+                    ? (feasibleAlone ? ", entro il budget indicato da solo."
+                            : ", superiore al budget indicato: scenario non ammissibile così com'è.")
+                    : ", fattibilità da verificare rispetto al budget da indicare.");
+            if (!feasibleAlone) {
+                warnings.add("L'intervento obbligatorio " + forced.getId()
+                        + " supera da solo il budget indicato.");
+            }
+        }
+        List<String> ids = options.stream()
+                .map(InterventionOption::getId)
+                .filter(id -> !excludeIds.contains(id))
                 .toList();
+        String constraints = "";
+        if (maxNumber != null) {
+            constraints += " Massimo " + maxNumber
+                    + " interventi: verrà impostato in Scenario solo se premi Applica in Scenario.";
+        }
+        if (!excludeIds.isEmpty()) {
+            constraints += " Escluse le scuole: " + excludeIds.size()
+                    + " interventi rimossi dai candidati, restano " + ids.size() + " candidati.";
+        }
+        String explanation = (missing.isEmpty()
+                ? "Ho letto budget e obiettivo dalla tua richiesta. Controllali prima di applicare."
+                : "Ho letto solo una parte della richiesta: completa i dati mancanti qui sotto.")
+                + constraints + forcedNote;
 
         return new ScenarioProposal(
                 parsedBudget.orElse(null),
                 obj,
                 ids,
+                maxNumber,
+                List.copyOf(includeIds),
+                List.copyOf(excludeIds),
                 explanation,
                 ScenarioProposal.ProposalSource.RULE_BASED,
                 missing,
-                List.of(),
+                warnings,
                 true
         );
+    }
+
+    static Integer extractMaxNumber(String lower) {
+        Matcher m = Pattern.compile(
+                "(?:massimo|max|al massimo)\s+(?:di\s+)?(\\d{1,3})\\s+interventi"
+                        + "|(\\d{1,3})\\s+interventi\\s+(?:massimo|al massimo)")
+                .matcher(lower);
+        if (!m.find()) return null;
+        String value = m.group(1) != null ? m.group(1) : m.group(2);
+        int parsed = Integer.parseInt(value);
+        return parsed > 0 ? parsed : null;
+    }
+
+    private List<String> excludeSchoolIds(String lower, List<InterventionOption> options) {
+        if (!(lower.contains("escludi") || lower.contains("escludere")
+                || lower.contains("senza")) || !lower.contains("scuol")) {
+            return new ArrayList<>();
+        }
+        Map<String, Building> buildings = buildingRepo == null ? Map.of()
+                : buildingRepo.findAll().stream()
+                        .collect(Collectors.toMap(Building::getId, Function.identity()));
+        return options.stream()
+                .filter(option -> {
+                    Building building = buildings.get(option.getBuildingId());
+                    String type = building == null ? "" : String.valueOf(building.getBuildingType());
+                    String name = String.valueOf(option.getName());
+                    return type.toLowerCase(Locale.ITALIAN).contains("scuol")
+                            || name.toLowerCase(Locale.ITALIAN).contains("scuola");
+                })
+                .map(InterventionOption::getId)
+                .collect(Collectors.toCollection(ArrayList::new));
+    }
+
+    private static boolean wantsForcedMostExpensive(String lower) {
+        return (lower.contains("includi") || lower.contains("includere")
+                || lower.contains("forza"))
+                && (lower.contains("obbligatori") || lower.contains("forzat"))
+                && lower.contains("costoso");
+    }
+
+    private static String eur(long cents) {
+        return "€ " + String.format(Locale.ITALIAN, "%,d", Math.round(cents / 100.0));
     }
 
     private Objective detectObjective(String lower) {

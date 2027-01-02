@@ -151,14 +151,15 @@ public class LlmAiAssistant implements AiAssistant {
             throw new IllegalArgumentException("budget non positivo");
         }
 
-        // 3) maxNumber opzionale e positivo; non è in ScenarioProposal, ma va negli avvisi.
-        if (parsed.maxNumber() != null) {
-            if (parsed.maxNumber() <= 0) {
-                warnings.add("Numero massimo di interventi non valido: ignorato.");
-            } else {
-                warnings.add("Numero massimo di interventi indicato (" + parsed.maxNumber()
-                        + "): non viene applicato da solo, impostalo tu nello scenario.");
-            }
+        // 3) Vincoli espliciti deterministici: prevalgono sul provider.
+        ScenarioProposal deterministic = ruleBased.propose(originalText);
+        Integer maxNumber = deterministic.maxNumber() != null
+                ? deterministic.maxNumber()
+                : (parsed.maxNumber() != null && parsed.maxNumber() > 0
+                        ? parsed.maxNumber() : null);
+        if (parsed.maxNumber() != null && parsed.maxNumber() <= 0
+                && deterministic.maxNumber() == null) {
+            warnings.add("Numero massimo di interventi non valido: ignorato.");
         }
 
         // 4) excludedOptionIds: filtra solo ID presenti nel catalogo.
@@ -173,25 +174,47 @@ public class LlmAiAssistant implements AiAssistant {
             warnings.add(dropped + " interventi da escludere non erano nel catalogo "
                     + "e sono stati ignorati.");
         }
-        if (!excluded.isEmpty()) {
-            warnings.add("Interventi che il provider propone di escludere: " + excluded
-                    + ". Verifica prima di applicare.");
+        // Esclusioni deterministiche (es. scuole) unite a quelle valide del provider.
+        for (String id : deterministic.excludeOptionIds()) {
+            if (!excluded.contains(id)) excluded.add(id);
         }
+        List<String> includeIds = deterministic.includeOptionIds();
+        excluded.removeAll(includeIds);
 
-        // 5) Lista candidati finale: tutti gli ID del catalogo, meno gli esclusi validi.
+        // 5) Lista candidati finale: catalogo meno esclusi, inclusi obbligatori presenti.
         List<String> candidateIds = new ArrayList<>();
         for (CandidateOption c : candidates) {
             if (!excluded.contains(c.id())) candidateIds.add(c.id());
         }
+        for (String id : includeIds) {
+            if (!candidateIds.contains(id)) candidateIds.add(id);
+        }
 
-        String explanation = parsed.reasoning() == null || parsed.reasoning().isBlank()
-                ? "Proposta del provider AI: controlla i parametri prima di applicare."
-                : PlainText.clean(parsed.reasoning());
+        // Budget/obiettivo scritti dall'utente prevalgono su eventuali letture provider.
+        if (deterministic.budgetCents() != null) budget = deterministic.budgetCents();
+        if (deterministic.objective() != null) objective = deterministic.objective();
+        missing.removeIf(m -> (budget != null && m.toLowerCase().startsWith("budget:"))
+                || (objective != null && m.toLowerCase().startsWith("obiettivo:")));
+        warnings.addAll(deterministic.warnings());
+        warnings = new ArrayList<>(new java.util.LinkedHashSet<>(warnings));
+        warnings.removeIf(w -> w.toLowerCase().contains("non viene applicato da solo")
+                || w.toLowerCase().startsWith("interventi che il provider propone di escludere"));
+
+        String providerExplanation = parsed.reasoning() == null || parsed.reasoning().isBlank()
+                ? "" : PlainText.clean(parsed.reasoning());
+        boolean constrained = maxNumber != null || !includeIds.isEmpty()
+                || !deterministic.excludeOptionIds().isEmpty();
+        String explanation = constrained || providerExplanation.isBlank()
+                ? deterministic.explanation()
+                : providerExplanation;
 
         return new ScenarioProposal(
                 budget,
                 objective,
                 candidateIds,
+                maxNumber,
+                includeIds,
+                List.copyOf(excluded),
                 explanation,
                 ScenarioProposal.ProposalSource.LLM,
                 missing,
@@ -215,6 +238,9 @@ public class LlmAiAssistant implements AiAssistant {
                 base.budgetCents(),
                 base.objective(),
                 base.candidateOptionIds(),
+                base.maxNumber(),
+                base.includeOptionIds(),
+                base.excludeOptionIds(),
                 base.explanation(),
                 ScenarioProposal.ProposalSource.LLM_FALLBACK_RULE_BASED,
                 base.missingInformation(),

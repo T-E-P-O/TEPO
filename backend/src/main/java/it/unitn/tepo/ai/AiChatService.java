@@ -96,7 +96,7 @@ public class AiChatService {
                 yield new ChatAnswer(intent,
                         "Ecco la proposta di parametri: rivedila prima di applicarla, "
                                 + "nulla è stato modificato.",
-                        proposal, null, proposal.source(), proposal.warnings());
+                        proposal, null, proposal.source(), List.of());
             }
             case SPIEGAZIONE -> explain(message, runId);
             case GENERALE -> general(message, lower);
@@ -111,6 +111,10 @@ public class AiChatService {
                 || (normalized.startsWith("ciao") && normalized.length() <= 30
                     && !containsParameterCue(normalized))) {
             return Intent.SALUTO;
+        }
+        if (containsParameterCue(lower) && (lower.contains("includi")
+                || lower.contains("escludi") || lower.contains("massimo"))) {
+            return Intent.PARAMETRI;
         }
         if (isExplainCue(lower)
                 || (runId != null && !runId.isBlank()
@@ -263,6 +267,13 @@ public class AiChatService {
                 || lower.contains("questo risultato") || lower.contains("il risultato")
                 || lower.contains("spiegami questo") || lower.contains("spiega questo")
                 || lower.contains("perché questi") || lower.contains("perche questi")
+                || ((lower.contains("perché") || lower.contains("perche"))
+                        && (lower.contains("scelti") || lower.contains("selezionati"))
+                        && (lower.contains("interventi") || lower.contains("selezione")))
+                || lower.contains("costa di più") || lower.contains("costa di piu")
+                || lower.contains("più costoso") || lower.contains("piu costoso")
+                || lower.contains("tempo di rientro") || lower.contains("rientro medio")
+                || lower.contains("payback")
                 || (lower.contains("costi") && lower.contains("salgono"))
                 // What-if percentuale su un risultato: spiegazione da
                 // snapshot, mai proposta parametri (il 20% non è 20 euro).
@@ -290,7 +301,11 @@ public class AiChatService {
                 || (lower.contains("scenario") && (lower.contains("budget")
                         || lower.contains("obiettivo")))
                 || (lower.contains("voglio") && (lower.contains("risparmio")
-                        || lower.contains("co2") || lower.contains("emission")));
+                        || lower.contains("co2") || lower.contains("emission")))
+                || ((lower.contains("escludi") || lower.contains("includi"))
+                        && (lower.contains("scuol") || lower.contains("obbligatori")
+                                || lower.contains("scenario") || hasAmount))
+                || (lower.contains("massimo") && lower.contains("interventi"));
     }
 
     // Rifiuti brevi, prima del provider: stessi trabocchetti della spiegazione,

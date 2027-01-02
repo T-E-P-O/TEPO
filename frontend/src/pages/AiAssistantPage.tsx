@@ -247,11 +247,12 @@ export default function AiAssistantPage() {
                   )}
                 </header>
                 <p className="ai-chat__text">{message.text}</p>
-                {message.answer?.warnings.map((warning, index) => (
-                  <Notice key={index} tone="warn" role="note">
-                    {warning}
-                  </Notice>
-                ))}
+                {!message.answer?.proposal &&
+                  [...new Set(message.answer?.warnings ?? [])].map((warning, index) => (
+                    <Notice key={index} tone="warn" role="note">
+                      {warning}
+                    </Notice>
+                  ))}
                 {message.answer?.explanation && (
                   <Notice tone="info" role="note">
                     {message.answer.explanation.dataNotice}
@@ -401,6 +402,24 @@ function ProposalCard({
           <dt>Obiettivo</dt>
           <dd>{proposal.objective !== null ? objectiveLabel(proposal.objective) : 'Da indicare'}</dd>
         </div>
+        {proposal.maxNumber != null && (
+          <div className="ai-proposal__fact">
+            <dt>Massimo interventi</dt>
+            <dd>{proposal.maxNumber}</dd>
+          </div>
+        )}
+        {(proposal.includeOptionIds?.length ?? 0) > 0 && (
+          <div className="ai-proposal__fact">
+            <dt>Inclusi obbligatori</dt>
+            <dd>{proposal.includeOptionIds!.join(', ')}</dd>
+          </div>
+        )}
+        {(proposal.excludeOptionIds?.length ?? 0) > 0 && (
+          <div className="ai-proposal__fact">
+            <dt>Esclusi</dt>
+            <dd>{proposal.excludeOptionIds!.length}</dd>
+          </div>
+        )}
         <div className="ai-proposal__fact">
           <dt>Candidati proposti</dt>
           <dd>
@@ -456,7 +475,7 @@ function ProposalCard({
       {proposal.warnings.length > 0 && (
         <Notice tone="warn" title="Avvertenze" role="note">
           <ul className="ai-proposal__list">
-            {proposal.warnings.map((warning, index) => (
+            {[...new Set(proposal.warnings)].map((warning, index) => (
               <li key={index}>{warning}</li>
             ))}
           </ul>
