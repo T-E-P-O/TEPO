@@ -111,6 +111,32 @@ class ResultExplainerTest {
     }
 
     @Test
+    void percheSceltiUsaSnapshotSenzaChiedereIncolla() {
+        var answer = local().explain("run-1",
+                "Perché sono stati scelti proprio quegli interventi per la selezione?");
+        assertTrue(answer.answer().contains("2 interventi su 3"), answer.answer());
+        assertFalse(answer.answer().toLowerCase().contains("incolla"), answer.answer());
+        assertFalse(answer.answer().toLowerCase().contains("visibilità"), answer.answer());
+    }
+
+    @Test
+    void interventoSceltoPiuCostosoConRisparmi() {
+        var answer = local().explain("run-1", "Quale intervento scelto costa di più?");
+        assertTrue(answer.answer().contains("Fotovoltaico biblioteca (OPT-002)"), answer.answer());
+        assertTrue(answer.answer().contains("50.000"), answer.answer());
+        assertTrue(answer.answer().contains("25.000 kWh/anno"), answer.answer());
+        assertEquals(List.of("OPT-002"), answer.citedOptionIds());
+    }
+
+    @Test
+    void tempoRientroMedioCalcolatoDaiNumeriSalvati() {
+        var answer = local().explain("run-1", "Qual è il tempo di rientro medio?");
+        assertTrue(answer.answer().contains("15,0 anni"), answer.answer());
+        assertTrue(answer.answer().contains("90.000"), answer.answer());
+        assertTrue(answer.answer().contains("6.000"), answer.answer());
+    }
+
+    @Test
     void percheEsclusoCitaMotivazioneSalvata() {
         var answer = local().explain("run-1", "Perché OPT-003 è stato escluso?");
         assertTrue(answer.answer().contains("Serramenti ufficio"), answer.answer());

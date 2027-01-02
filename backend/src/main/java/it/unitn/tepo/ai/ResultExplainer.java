@@ -164,12 +164,59 @@ public class ResultExplainer {
                 || lower.contains("diminu"))) {
             return budgetChangeAnswer(run, snapshot);
         }
+        if (lower.contains("costa di più") || lower.contains("costa di piu")
+                || lower.contains("più costoso") || lower.contains("piu costoso")) {
+            return mostExpensiveAnswer(snapshot, catalog);
+        }
+        if (lower.contains("tempo di rientro") || lower.contains("rientro medio")
+                || lower.contains("payback")) {
+            return paybackAnswer(run, snapshot);
+        }
         if (lower.contains("esclus") || lower.contains("scartat") || lower.contains("fuori")
                 || ((lower.contains("perché") || lower.contains("perche"))
                         && (lower.contains("non") || lower.contains("esclus")))) {
             return excludedAnswer(run, snapshot, catalog, question);
         }
         return portfolioAnswer(run, snapshot, catalog);
+    }
+
+    private Deterministic mostExpensiveAnswer(Snapshot snapshot,
+                                              Map<String, InterventionOption> catalog) {
+        CandidateOption chosen = snapshot.candidates().stream()
+                .filter(c -> snapshot.selected().contains(c.id()))
+                .max(java.util.Comparator.comparingLong(CandidateOption::investmentCostCents))
+                .orElse(null);
+        if (chosen == null) {
+            return new Deterministic("Nel risultato selezionato non ci sono interventi "
+                    + "selezionati da confrontare.", List.of());
+        }
+        String text = "L'intervento selezionato più costoso è " + label(chosen.id(), catalog)
+                + ": investimento " + eur(chosen.investmentCostCents())
+                + ", risparmio energetico stimato " + num(chosen.annualEnergySavingScaled())
+                + " kWh/anno, risparmio economico stimato "
+                + eur(chosen.annualEconomicSavingCents())
+                + "/anno, riduzione CO2 stimata " + num(chosen.annualCo2ReductionScaled())
+                + " kg/anno. Numeri salvati nello snapshot del risultato.";
+        return new Deterministic(text, List.of(chosen.id()));
+    }
+
+    private Deterministic paybackAnswer(OptimizationRun run, Snapshot snapshot) {
+        long investment = run.getTotalInvestmentCents();
+        long saving = run.getTotalEconomicSavingCents();
+        if (saving <= 0) {
+            return new Deterministic("Il tempo di rientro non è calcolabile da questo "
+                    + "risultato: investimento " + eur(investment)
+                    + " e risparmio economico annuo stimato " + eur(saving) + ".",
+                    snapshot.selected());
+        }
+        double years = (double) investment / saving;
+        String formatted = String.format(Locale.ITALIAN, "%.1f", years);
+        String text = "Tempo di rientro medio stimato: circa " + formatted + " anni. "
+                + "Calcolo dai numeri salvati: investimento " + eur(investment)
+                + " diviso risparmio economico annuo stimato " + eur(saving)
+                + ". È una stima semplice, senza attualizzazione, manutenzione o variazioni "
+                + "dei prezzi energetici.";
+        return new Deterministic(text, snapshot.selected());
     }
 
     private Deterministic portfolioAnswer(OptimizationRun run, Snapshot snapshot,
@@ -246,8 +293,15 @@ public class ResultExplainer {
                 .append(snapshot.candidates().size())
                 .append(", con residuo finale di ").append(eur(run.getRemainingBudgetCents()))
                 .append(" su un budget di ").append(eur(run.getBudgetCents())).append(". ");
-        text.append(listed.stream()
-                .map(id -> label(id, catalog) + ": "
+        Map<String, Long> reasonCounts = snapshot.excluded().stream()
+                .collect(Collectors.groupingBy(
+                        id -> plainReason(snapshot.reasonByOption().get(id)),
+                        Collectors.counting()));
+        text.append("Motivi salvati: ").append(reasonCounts.entrySet().stream()
+                .map(e -> e.getValue() + " perché " + e.getKey())
+                .collect(Collectors.joining("; "))).append(" ");
+        text.append("Esempi: ").append(listed.stream()
+                .map(id -> label(id, catalog) + " (" + eur(costOf(snapshot, id)) + "): "
                         + plainReason(snapshot.reasonByOption().get(id)))
                 .collect(Collectors.joining(" ")));
         if (snapshot.excluded().size() > listed.size()) {
@@ -374,7 +428,13 @@ public class ResultExplainer {
             parsed = parser.parseAs(retryRaw, RawAnswer.class);
         }
         String answerText = parsed.answer() == null ? "" : PlainText.clean(parsed.answer());
-        if (answerText.isBlank() || PlainText.promisesGuaranteedSaving(answerText)) {
+        String answerLower = answerText.toLowerCase(Locale.ITALIAN);
+        if (answerText.isBlank() || PlainText.promisesGuaranteedSaving(answerText)
+                || answerLower.contains("non ho visibilità")
+                || answerLower.contains("non ho visibilita")
+                || answerLower.contains("incolla")
+                || answerLower.contains("seleziona prima")
+                || answerLower.contains("dimmi lo scenario")) {
             throw new IllegalStateException("risposta provider non accettabile");
         }
         Set<Long> allowed = allowedNumbers(run, snapshot, question);
@@ -434,6 +494,10 @@ public class ResultExplainer {
         }
         allowed.addAll(numbersIn(question));
         allowed.add(20L);
+        if (run.getTotalEconomicSavingCents() > 0) {
+            allowed.add(Math.round((double) run.getTotalInvestmentCents()
+                    / run.getTotalEconomicSavingCents()));
+        }
         allowed.add(30L);
         return allowed;
     }

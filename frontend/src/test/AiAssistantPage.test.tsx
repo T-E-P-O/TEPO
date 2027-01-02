@@ -143,15 +143,18 @@ describe('AiAssistantPage', () => {
           budgetCents: 20000000,
           objective: 'ENERGY_SAVING',
           candidateOptionIds: ['OPT-001'],
+          maxNumber: 20,
+          includeOptionIds: ['OPT-200'],
+          excludeOptionIds: ['OPT-002'],
           explanation: 'Budget e obiettivo letti dalla richiesta.',
           source: 'LLM',
           missingInformation: [],
-          warnings: [],
+          warnings: ['Avvertenza unica'],
           requiresHumanReview: true
         },
         explanation: null,
         source: 'LLM',
-        warnings: []
+        warnings: ['Avvertenza unica']
       })
     );
     renderPage();
@@ -163,6 +166,9 @@ describe('AiAssistantPage', () => {
     await userEvent.click(screen.getByRole('button', { name: /^Invia$/ }));
     await waitFor(() => expect(screen.getByText(/Proposta di parametri/)).toBeInTheDocument());
     expect(screen.getByText(/Budget proposto/)).toBeInTheDocument();
+    expect(screen.getByText(/Massimo interventi/)).toBeInTheDocument();
+    expect(screen.getByText('OPT-200')).toBeInTheDocument();
+    expect(screen.getAllByText('Avvertenza unica')).toHaveLength(1);
     await userEvent.click(screen.getByRole('button', { name: /Applica in Scenario/ }));
     await waitFor(() =>
       expect(screen.getByText(/Scenario budget 20000000/)).toBeInTheDocument()

@@ -1760,6 +1760,17 @@ components:
           type: array
           items:
             type: string
+        maxNumber:
+          type: integer
+          format: int32
+        includeOptionIds:
+          type: array
+          items:
+            type: string
+        excludeOptionIds:
+          type: array
+          items:
+            type: string
         explanation:
           type: string
         source:

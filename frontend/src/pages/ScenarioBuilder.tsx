@@ -27,8 +27,7 @@ import {
   Meter,
   Notice,
   PageHeader,
-  Panel,
-  Spinner
+  Panel
 } from '../components/ui/primitives';
 import { Icon } from '../components/ui/Icon';
 import CandidateSelection from '../components/scenario/CandidateSelection';
@@ -74,6 +73,9 @@ export default function ScenarioBuilder() {
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [query, setQuery] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [optimizePhase, setOptimizePhase] = useState(0);
+  const [optimizeSeconds, setOptimizeSeconds] = useState(0);
+  const optimizeAbortRef = useRef<AbortController | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [aiExcludedIds, setAiExcludedIds] = useState<string[]>([]);
   const [included, setIncluded] = useState<Set<string>>(() => new Set());
@@ -217,9 +219,13 @@ export default function ScenarioBuilder() {
     draftDirtyRef.current = true;
     setBudgetEur(Math.max(0, Math.round(proposal.budgetCents / 100)));
     setObjective(proposal.objective);
-    setSelected(new Set(proposal.candidateOptionIds));
-    setIncluded(new Set());
-    setExcluded(new Set());
+    const keptCandidates = new Set(proposal.candidateOptionIds);
+    setSelected(keptCandidates);
+    setIncluded(new Set(proposal.includeOptionIds ?? []));
+    setExcluded(
+      new Set((proposal.excludeOptionIds ?? []).filter((id) => keptCandidates.has(id)))
+    );
+    setMaxNumber(proposal.maxNumber ?? '');
     setAiApplied(true);
     setError(null);
     const kept = new Set(proposal.candidateOptionIds);
@@ -307,6 +313,15 @@ export default function ScenarioBuilder() {
     }
 
     setSubmitting(true);
+    setOptimizePhase(0);
+    setOptimizeSeconds(0);
+    const startedAt = Date.now();
+    const timer = window.setInterval(
+      () => setOptimizeSeconds(Math.floor((Date.now() - startedAt) / 1000)),
+      250
+    );
+    const controller = new AbortController();
+    optimizeAbortRef.current = controller;
     try {
       const payload: OptimizePayload = {
         budgetCents,
@@ -320,7 +335,11 @@ export default function ScenarioBuilder() {
         excludeOptionIds: Array.from(excluded).filter((id) => selected.has(id))
       };
 
-      const result = await optimizeScenario(SCENARIO_ID, payload);
+      setOptimizePhase(1);
+      const resultPromise = optimizeScenario(SCENARIO_ID, payload, controller.signal);
+      setOptimizePhase(2);
+      const result = await resultPromise;
+      setOptimizePhase(3);
       saveLastResult(payload, result);
       if (slot === 'A' || slot === 'B') {
         saveAsScenario(slot, slot === 'A' ? 'Scenario A' : 'Scenario B', payload, result);
@@ -336,12 +355,18 @@ export default function ScenarioBuilder() {
       });
       navigate('/result');
     } catch (cause: unknown) {
+      if (controller.signal.aborted) {
+        setError('Attesa annullata: il calcolo sul server potrebbe comunque completarsi.');
+        return;
+      }
       const message =
         cause instanceof Error && cause.message.trim().length > 0
           ? cause.message
           : 'Errore sconosciuto.';
       setError(message);
     } finally {
+      window.clearInterval(timer);
+      optimizeAbortRef.current = null;
       setSubmitting(false);
     }
   };
@@ -565,16 +590,48 @@ export default function ScenarioBuilder() {
                 Ottimizza portafoglio
               </button>
               {submitting && (
-                <span className="solver-wait" role="status">
-                  <Spinner label="Ottimizzazione in corso…" />
-                  <span className="solver-progress" aria-hidden="true">
-                    <span className="solver-progress__bar" />
-                  </span>
-                  <span className="hint">
-                    Il calcolo è sul server: l'ultimo risultato resta visibile in Dashboard e
-                    Risultato finché il nuovo piano non è pronto.
-                  </span>
-                </span>
+                <div className="optimizer-progress" role="status" aria-live="polite">
+                  <p className="optimizer-progress__head">
+                    <span aria-hidden="true">&gt;</span> solver al lavoro
+                    <span className="optimizer-progress__elapsed">{optimizeSeconds}s</span>
+                  </p>
+                  <p className="optimizer-progress__meta">
+                    {selected.size} candidati · budget {formatEur(budgetCents)} ·{' '}
+                    {objectiveLabel(objective)}
+                    {maxNumber !== '' ? ` · massimo ${maxNumber} interventi` : ''}
+                  </p>
+                  <ol className="optimizer-progress__phases">
+                    {[
+                      'lettura scenario e candidati',
+                      'costruzione modello CP-SAT sul server',
+                      'ricerca soluzione e prova di ottimalità',
+                      'salvataggio snapshot e risultato'
+                    ].map((phase, index) => (
+                      <li
+                        key={phase}
+                        className={
+                          index < optimizePhase
+                            ? 'is-done'
+                            : index === optimizePhase
+                              ? 'is-current'
+                              : 'is-pending'
+                        }
+                      >
+                        [{index < optimizePhase ? 'ok' : index === optimizePhase ? '..' : ' '}] {phase}
+                        {index === optimizePhase && (
+                          <span className="optimizer-progress__cursor" aria-hidden="true" />
+                        )}
+                      </li>
+                    ))}
+                  </ol>
+                  <button
+                    type="button"
+                    className="btn btn--ghost btn--sm"
+                    onClick={() => optimizeAbortRef.current?.abort()}
+                  >
+                    Annulla attesa
+                  </button>
+                </div>
               )}
               <span className="hint">Il solver matematico resta l'autorità sul risultato.</span>
             </div>

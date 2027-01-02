@@ -144,6 +144,9 @@ export type ScenarioProposalDto = {
   budgetCents: number | null;
   objective: Objective | null;
   candidateOptionIds: string[];
+  maxNumber?: number | null;
+  includeOptionIds?: string[];
+  excludeOptionIds?: string[];
   explanation: string;
   source: ScenarioProposalSource;
   missingInformation: string[];
