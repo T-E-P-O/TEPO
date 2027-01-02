@@ -55,8 +55,10 @@ html {
   padding: 0;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
-  /* Overscroll: sopra la fascia nera, sotto la pagina. Senza questo il
-     browser mostra il bianco predefinito sopra la fascia in entrambi i temi. */
+  /* Niente bounce/pull-to-refresh oltre i limiti: la pagina resta
+     ancorata come nelle web app. Il gradiente resta solo come colore
+     di sfondo del browser prima/durante il caricamento. */
+  overscroll-behavior: none;
   background: linear-gradient(
     to bottom,
     var(--surface-band) 50%,
@@ -65,6 +67,7 @@ html {
 }
 
 body {
+  overscroll-behavior: none;
   margin: 0;
   padding: 0;
   min-height: 100vh;

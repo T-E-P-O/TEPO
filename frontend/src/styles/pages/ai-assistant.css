@@ -18,6 +18,7 @@
   gap: var(--space-3);
   max-height: 56vh;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
   padding-right: var(--space-1);
 }
 

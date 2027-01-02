@@ -181,6 +181,7 @@
   flex-direction: column;
   height: calc(100vh - var(--band-h));
   overflow-y: auto;
+  overscroll-behavior-y: contain;
   padding: var(--space-5) 0 0;
   background: var(--surface-panel);
   border-right: 1px solid var(--rule);
