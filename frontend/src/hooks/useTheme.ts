@@ -71,22 +71,24 @@ export function useTheme(): {
           startViewTransition?: (callback: () => void) => { ready: Promise<void> };
         }
       ).startViewTransition;
-      if (!reduced && startViewTransition && x !== undefined && y !== undefined) {
+      const cx = x ?? window.innerWidth / 2;
+      const cy = y ?? window.innerHeight / 2;
+      if (!reduced && startViewTransition) {
         const transition = startViewTransition.call(document, apply);
         transition.ready
           .then(() => {
             const radius = Math.hypot(
-              Math.max(x, window.innerWidth - x),
-              Math.max(y, window.innerHeight - y)
+              Math.max(cx, window.innerWidth - cx),
+              Math.max(cy, window.innerHeight - cy)
             );
             document.documentElement.animate(
               {
                 clipPath: [
-                  `circle(0px at ${x}px ${y}px)`,
-                  `circle(${radius}px at ${x}px ${y}px)`
+                  `circle(0px at ${cx}px ${cy}px)`,
+                  `circle(${radius}px at ${cx}px ${cy}px)`
                 ]
               },
-              { duration: 320, easing: 'cubic-bezier(0.2, 0, 0, 1)', pseudoElement: '::view-transition-new(root)' }
+              { duration: 560, easing: 'linear', pseudoElement: '::view-transition-new(root)' }
             );
           })
           .catch(() => undefined);
