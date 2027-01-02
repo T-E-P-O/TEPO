@@ -86,6 +86,7 @@
 
 .heatmap-scroll {
   overflow-x: auto;
+  overscroll-behavior-x: contain;
 }
 
 .heatmap {

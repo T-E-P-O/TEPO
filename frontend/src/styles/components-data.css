@@ -117,6 +117,7 @@
 .table-wrap {
   min-width: 0;
   overflow: auto;
+  overscroll-behavior: contain;
   border: 1px solid var(--rule);
   background: var(--surface-panel);
 }
