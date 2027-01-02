@@ -24,7 +24,6 @@ type Message = {
 };
 
 const SUGGESTIONS = [
-  'Ciao',
   "Cos'è TEPO e a cosa serve?",
   'Budget 200.000 euro, massimizza il risparmio energetico',
   'Spiegami questo portafoglio'
@@ -212,7 +211,7 @@ export default function AiAssistantPage() {
       <PageHeader
         eyebrow="Sezione 10 · Assistente"
         title="Assistente AI"
-        subtitle="Chat unica: saluta e risponde a domande su TEPO, traduce richieste in parametri di scenario e spiega i risultati dai numeri salvati. Nulla viene applicato senza il tuo consenso. Provider e chiavi si gestiscono in Impostazioni AI."
+        subtitle="Risponde a domande su TEPO, traduce richieste in parametri di scenario e spiega i risultati dai numeri salvati. Nulla viene applicato senza il tuo consenso. Provider e chiavi si gestiscono in Impostazioni AI."
         actions={
           <Badge tone={statusError ? 'warn' : status?.llmConfigured ? 'info' : 'neutral'} dot>
             {statusLabel}
@@ -223,13 +222,13 @@ export default function AiAssistantPage() {
       <Panel
         title="Conversazione"
         index="01"
-        subtitle="Scrivi come parleresti a un collega: «ciao», «cos'è TEPO?», «budget 200.000 euro, risparmio energetico» oppure «spiegami questo portafoglio»."
+        subtitle="Formulate una domanda su TEPO, una richiesta di scenario o una richiesta di spiegazione dei risultati."
       >
         <div className="ai-chat">
           <div className="ai-chat__log" ref={logRef} aria-live="polite">
             {messages.length === 0 && !sending && (
               <p className="hint">
-                Nessun messaggio ancora. Prova con un saluto o con una richiesta di
+                Nessun messaggio ancora. Formulate una domanda o una richiesta di
                 scenario: la scheda parametri compare solo quando chiedi parametri.
               </p>
             )}
@@ -331,7 +330,7 @@ export default function AiAssistantPage() {
               rows={3}
               value={text}
               disabled={sending}
-              placeholder="Ciao, oppure: budget 200.000 euro, massimizza il risparmio energetico"
+              placeholder="Esempio: budget 200.000 euro, massimizza il risparmio energetico"
               onChange={(event) => setText(event.target.value)}
               onKeyDown={(event) => {
                 if (event.key === 'Enter' && !event.shiftKey) {

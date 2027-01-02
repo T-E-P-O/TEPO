@@ -360,11 +360,11 @@
 }
 
 .page-slide[data-direction='forward'] {
-  animation: page-slide-forward var(--dur-3) var(--ease);
+  animation: page-slide-forward var(--dur-slide) cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .page-slide[data-direction='back'] {
-  animation: page-slide-back var(--dur-3) var(--ease);
+  animation: page-slide-back var(--dur-slide) cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @keyframes page-slide-forward {
@@ -552,10 +552,10 @@ html.rail-collapsed {
   padding: 11px 0;
 }
 
-/* Intestazione pagina: fascia nera continua con la barra TEPO in
-   entrambi i temi, nessuna fascia bianca a nessuno scroll. Il nero
-   sborda a tutta la larghezza del contenuto (::before ritagliato dal
-   clip orizzontale di .main, la rail resta scoperta).
+/* Intestazione pagina: superficie del tema (chiara in Chiaro, scura
+   in Scuro), opaca a tutta la larghezza del contenuto (::before
+   ritagliato dal clip orizzontale di .main, la rail resta scoperta):
+   nessuna fascia bianca o nera fuori tema a nessuno scroll.
    Compattazione vera e continua legata ai pixel scrollati (0..220):
    padding, titolo, occhiello e sottotitolo si riducono di dimensione
    e altezza in proporzione, ancorati in alto sotto la barra. Non e
@@ -575,9 +575,9 @@ html.rail-collapsed {
   align-items: center;
   padding: calc(20px - var(--header-compact, 0) * 10px) 0
     calc(16px - var(--header-compact, 0) * 8px);
-  color: var(--on-band);
-  background: var(--surface-band);
-  border-bottom: 1px solid var(--band-rule);
+  color: var(--text-primary);
+  background: var(--surface-page);
+  border-bottom: 2px solid var(--text-primary);
   margin-bottom: calc(var(--space-3) - var(--space-5));
 }
 .page-head::before {
@@ -585,10 +585,10 @@ html.rail-collapsed {
   position: absolute;
   inset: 0 -100vw;
   z-index: -1;
-  background: var(--surface-band);
+  background: var(--surface-page);
 }
 .page-head__eyebrow {
-  color: var(--band-label);
+  color: var(--accent-ink);
   font-size: calc((1 - var(--header-compact, 0)) * var(--fs-micro));
   line-height: calc(1.45 - var(--header-compact, 0) * 0.45);
   opacity: calc(1 - var(--header-compact, 0));
@@ -597,38 +597,16 @@ html.rail-collapsed {
   height: calc((1 - var(--header-compact, 0)) * 2px);
 }
 .page-head h1 {
-  color: var(--on-band);
+  color: var(--text-primary);
   margin-top: calc((1 - var(--header-compact, 0)) * var(--space-2));
   font-size: calc(clamp(28px, 2.8vw, 38px) - var(--header-compact, 0) * 14px);
 }
 .page-head__sub {
-  color: var(--band-label);
+  color: var(--text-secondary);
   margin-top: calc((1 - var(--header-compact, 0)) * var(--space-2));
   font-size: calc((1 - var(--header-compact, 0)) * var(--fs-md));
   line-height: calc(1.45 - var(--header-compact, 0) * 0.45);
   opacity: calc(1 - var(--header-compact, 0) * 1.4);
-}
-/* Azioni leggibili sul nero in Chiaro e Scuro. */
-.page-head .btn--primary {
-  color: var(--surface-band);
-  background: var(--on-band);
-  border-color: var(--on-band);
-}
-.page-head .btn--primary:hover:not(:disabled) {
-  color: var(--on-accent);
-  background: var(--accent);
-  border-color: var(--accent);
-}
-.page-head .btn--secondary {
-  color: var(--on-band);
-  background: var(--band-control);
-  border-color: var(--band-rule);
-}
-.page-head .btn--secondary:hover:not(:disabled) {
-  background: var(--band-control-hover);
-}
-.page-head .btn--ghost {
-  color: var(--on-band);
 }
 /* Compattazione guidata dallo scroll dal browser, senza listener JS:
    niente doppio binario JS + timeline che si contendono i frame. */

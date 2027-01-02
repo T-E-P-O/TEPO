@@ -114,6 +114,7 @@
   --dur-1: 90ms;
   --dur-2: 160ms;
   --dur-3: 240ms;
+  --dur-slide: 360ms;
   --ease: cubic-bezier(0.2, 0, 0, 1);
 }
 
