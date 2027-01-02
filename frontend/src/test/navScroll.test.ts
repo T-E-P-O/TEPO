@@ -72,6 +72,15 @@ describe('navigazione e scroll', () => {
     expect(themeHook).toContain("duration: 560, easing: 'linear'");
     expect(themeHook).not.toContain('duration: 320');
     expect(themeHook).toContain('window.innerWidth / 2');
+    // Niente flash: snapshot nuovo ritagliato a raggio zero da CSS
+    // prima che l'animazione JS possa partire.
+    expect(base).toContain('.theme-reveal::view-transition-new(root)');
+    expect(base).toContain('0px at var(--theme-reveal-x, 50%) var(--theme-reveal-y, 50%)');
+    expect(themeHook).toContain("classList.add('theme-reveal')");
+    expect(themeHook.indexOf("classList.add('theme-reveal')")).toBeLessThan(
+      themeHook.indexOf('startViewTransition.call(document, apply)')
+    );
+    expect(themeHook).toContain('transition.finished.then(cleanup)');
   });
 
   it('scroll fluido: variabile mai sulla radice, niente doppio binario', () => {
