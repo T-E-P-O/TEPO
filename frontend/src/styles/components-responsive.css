@@ -86,6 +86,7 @@
     padding: 0;
     overflow-x: auto;
     overflow-y: hidden;
+    overscroll-behavior-x: contain;
     scroll-padding-inline: 12px;
     scrollbar-width: none;
     border-right: 0;

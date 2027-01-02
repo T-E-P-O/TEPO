@@ -24,6 +24,7 @@
 .sensitivity-candidates {
   max-height: 340px;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
   border: 1px solid var(--rule);
   background: var(--surface-panel);
 }
