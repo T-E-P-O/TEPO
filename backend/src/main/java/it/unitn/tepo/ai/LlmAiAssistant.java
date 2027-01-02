@@ -191,10 +191,14 @@ public class LlmAiAssistant implements AiAssistant {
         }
 
         // Budget/obiettivo scritti dall'utente prevalgono su eventuali letture provider.
-        if (deterministic.budgetCents() != null) budget = deterministic.budgetCents();
-        if (deterministic.objective() != null) objective = deterministic.objective();
-        missing.removeIf(m -> (budget != null && m.toLowerCase().startsWith("budget:"))
-                || (objective != null && m.toLowerCase().startsWith("obiettivo:")));
+        Long effectiveBudget = deterministic.budgetCents() != null
+                ? deterministic.budgetCents() : budget;
+        Objective effectiveObjective = deterministic.objective() != null
+                ? deterministic.objective() : objective;
+        missing.removeIf(m -> (effectiveBudget != null
+                        && m.toLowerCase().startsWith("budget:"))
+                || (effectiveObjective != null
+                        && m.toLowerCase().startsWith("obiettivo:")));
         warnings.addAll(deterministic.warnings());
         warnings = new ArrayList<>(new java.util.LinkedHashSet<>(warnings));
         warnings.removeIf(w -> w.toLowerCase().contains("non viene applicato da solo")
@@ -209,8 +213,8 @@ public class LlmAiAssistant implements AiAssistant {
                 : providerExplanation;
 
         return new ScenarioProposal(
-                budget,
-                objective,
+                effectiveBudget,
+                effectiveObjective,
                 candidateIds,
                 maxNumber,
                 includeIds,
