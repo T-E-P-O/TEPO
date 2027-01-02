@@ -7,6 +7,7 @@ const responsive = readFileSync('src/styles/components-responsive.css', 'utf8') 
 const base = readFileSync('src/styles/base.css', 'utf8') as string;
 const shell = readFileSync('src/components/shell/AppShell.tsx', 'utf8') as string;
 const tokens = readFileSync('src/styles/tokens.css', 'utf8') as string;
+const themeHook = readFileSync('src/hooks/useTheme.ts', 'utf8') as string;
 
 describe('navigazione e scroll', () => {
   it('hover sezione non selezionata: nessun cambiamento', () => {
@@ -39,7 +40,8 @@ describe('navigazione e scroll', () => {
     expect(structure).toContain('--header-compact');
     expect(responsive).not.toContain('will-change');
     expect(structure).toContain('animation-timeline: scroll(root block);');
-    expect(tokens).toContain('--dur-slide: 360ms;');
+    expect(tokens).toContain('--dur-slide: 720ms;');
+    expect(tokens).toContain('--dur-theme: 560ms;');
     expect(structure).toContain('page-slide-forward var(--dur-slide)');
     expect(structure).toContain('page-slide-back var(--dur-slide)');
     expect(structure).not.toContain('html.scrolled');
@@ -61,6 +63,12 @@ describe('navigazione e scroll', () => {
     );
     expect(structure).toContain('animation-range: 0px 220px;');
     expect(structure).toContain('@property --header-compact');
+  });
+
+  it('switch tema lento e lineare, stessa durata da ogni ingresso', () => {
+    expect(themeHook).toContain("duration: 560, easing: 'linear'");
+    expect(themeHook).not.toContain('duration: 320');
+    expect(themeHook).toContain('window.innerWidth / 2');
   });
 
   it('scroll fluido: variabile mai sulla radice, niente doppio binario', () => {
