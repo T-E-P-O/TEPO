@@ -95,7 +95,7 @@ TEPO/
 │   ├── src/main/resources/
 │   │   ├── application.yaml    # Configurazione Spring Boot e porta dinamica
 │   │   └── db/migration/       # Script migrazione Flyway (V1-V7)
-│   ├── src/test/java/          # Suite di test backend (202 metodi @Test + 1 parametrizzato da 19 casi)
+│   ├── src/test/java/          # Suite di test backend (208 metodi @Test + 1 parametrizzato da 19 casi)
 │   ├── Dockerfile              # Immagine multi-stage backend (Maven + JRE 21)
 │   └── pom.xml
 ├── frontend/
@@ -105,7 +105,7 @@ TEPO/
 │   ├── src/components/         # Shell applicativa, componenti UI, grafici SVG
 │   ├── src/services/           # Client API REST tipizzato e store di sessione
 │   ├── src/styles/             # Token design system Strumento Civico e stili di vista
-│   ├── src/test/               # Suite di test frontend Vitest (115 test)
+│   ├── src/test/               # Suite di test frontend Vitest (136 test)
 │   ├── Dockerfile              # Immagine multi-stage frontend (Node.js + Nginx)
 │   ├── nginx.conf              # Reverse proxy Nginx per routing e proxy API
 │   └── package.json
@@ -220,12 +220,12 @@ Modello di sicurezza:
 
 Test automatici eseguiti in CI a ogni pull request verso `main` (conteggi rilevati sul codice, da ricontare a ogni aggiunta):
 
-- **Backend (202 metodi `@Test` più 1 test parametrizzato con 19 casi):** test del solver CP-SAT e del tie-break, delle motivazioni di esclusione, della validazione import CSV, del contratto OpenAPI e dei controller, con database H2 in memoria nel profilo di test.
+- **Backend (208 metodi `@Test` più 1 test parametrizzato con 19 casi):** test del solver CP-SAT e del tie-break, delle motivazioni di esclusione, della validazione import CSV, del contratto OpenAPI e dei controller, con database H2 in memoria nel profilo di test.
   ```bash
   cd backend && mvn test
   # Su Windows ARM64 (Snapdragon): .\scripts\test-backend.ps1
   ```
-- **Frontend (115 test):** test delle viste, dei componenti e della sessione A/B con Vitest e React Testing Library; la CI esegue anche la build di produzione (`npm run build`).
+- **Frontend (136 test):** test delle viste, dei componenti e della sessione A/B con Vitest e React Testing Library; la CI esegue anche la build di produzione (`npm run build`).
   ```bash
   cd frontend && npm test
   ```
