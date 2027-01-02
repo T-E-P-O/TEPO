@@ -1,6 +1,6 @@
-import React, { Suspense } from 'react';
+import React, { Suspense, useState } from 'react';
 import ReactDOM from 'react-dom/client';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import {
   AiAssistantPage,
   AiSettingsPage,
@@ -15,6 +15,7 @@ import {
   ScenarioPage,
   SensitivityPage
 } from './lib/routes';
+import AccessPage from './pages/AccessPage';
 import { AppShell } from './components/shell/AppShell';
 import { ToastProvider } from './components/ui/Toast';
 import { LoadingBlock } from './components/ui/primitives';
@@ -29,14 +30,54 @@ import './styles/components-responsive.css';
 import './styles/charts.css';
 import './styles/print.css';
 
+const ACCESS_KEY = 'tepo:demo-access';
+
+function readAccess(): boolean {
+  try {
+    return window.sessionStorage.getItem(ACCESS_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
+// Prima visita nella scheda: accesso demo e scelta dei dati, poi la
+// rotta richiesta (deep link preservato). /accesso riapre la scelta.
+function Gate({ children }: { children: React.ReactNode }) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [entered, setEntered] = useState(readAccess);
+  const intended =
+    location.pathname === '/accesso' ? '/' : `${location.pathname}${location.search}`;
+
+  if (!entered || location.pathname === '/accesso') {
+    return (
+      <AccessPage
+        intendedRoute={intended}
+        onEnter={(route, datasetId) => {
+          try {
+            window.sessionStorage.setItem(ACCESS_KEY, datasetId);
+          } catch {
+            // Senza storage la scelta vale per questa navigazione.
+          }
+          setEntered(true);
+          navigate(route, { replace: true });
+        }}
+      />
+    );
+  }
+  return <>{children}</>;
+}
+
 function App() {
   return (
     <BrowserRouter>
       <ToastProvider>
+        <Gate>
         <AppShell>
           <Suspense fallback={<LoadingBlock label="Caricamento sezione" />}>
             <Routes>
               <Route path="/" element={<DashboardPage />} />
+              <Route path="/accesso" element={<DashboardPage />} />
               <Route path="/map" element={<MapPage />} />
               <Route path="/buildings" element={<BuildingsPage />} />
               <Route path="/interventions" element={<InterventionsPage />} />
@@ -58,6 +99,7 @@ function App() {
             </Routes>
           </Suspense>
         </AppShell>
+        </Gate>
       </ToastProvider>
     </BrowserRouter>
   );

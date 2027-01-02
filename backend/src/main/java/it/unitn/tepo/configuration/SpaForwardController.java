@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 public class SpaForwardController {
 
     @GetMapping(value = {
+        "/accesso", "/accesso/**",
         "/map", "/map/**",
         "/mappa", "/mappa/**",
         "/buildings", "/buildings/**",
