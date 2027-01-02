@@ -325,6 +325,8 @@
   padding: var(--space-2);
   overflow: auto;
   overscroll-behavior: contain;
+  scroll-behavior: smooth;
+  scrollbar-gutter: stable;
 }
 
 .cmdk__group {

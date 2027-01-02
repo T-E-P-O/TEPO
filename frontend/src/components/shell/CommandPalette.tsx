@@ -6,6 +6,10 @@ import { useTheme } from '../../hooks/useTheme';
 import { useToast } from '../ui/Toast';
 import { clearAll } from '../../services/scenarioStore';
 import { NAV_ITEMS } from '../../lib/nav';
+import {
+  paletteScrollTop,
+  type PaletteScrollDirection
+} from '../../lib/commandPaletteScroll';
 
 type Command = {
   id: string;
@@ -29,6 +33,11 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const directionRef = useRef<PaletteScrollDirection>(0);
+  const lastPointerMoveRef = useRef(0);
+  const wasOpenRef = useRef(false);
 
   const commands = useMemo<Command[]>(() => {
     const navigation: Command[] = NAV_ITEMS.map((item) => ({
@@ -108,23 +117,64 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
   }, [commands, query]);
 
   useEffect(() => {
-    if (!open) return;
-    setQuery('');
-    setSelected(0);
-    const timer = window.setTimeout(() => inputRef.current?.focus(), 10);
+    if (!open) {
+      wasOpenRef.current = false;
+      return;
+    }
+    // onClose può cambiare identità a ogni render del guscio: reset e focus
+    // solo alla vera apertura, altrimenti selezione e scorrimento ripartono.
+    let timer: number | undefined;
+    if (!wasOpenRef.current) {
+      wasOpenRef.current = true;
+      setQuery('');
+      directionRef.current = 0;
+      setSelected(0);
+      listRef.current?.scrollTo?.({ top: 0 });
+      timer = window.setTimeout(() => inputRef.current?.focus(), 10);
+    }
     const onEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onEscape);
     return () => {
-      window.clearTimeout(timer);
+      if (timer !== undefined) window.clearTimeout(timer);
       window.removeEventListener('keydown', onEscape);
     };
   }, [open, onClose]);
 
   useEffect(() => {
+    directionRef.current = 0;
     setSelected(0);
+    listRef.current?.scrollTo?.({ top: 0 });
   }, [query]);
+
+  useEffect(() => {
+    if (!open || directionRef.current === 0) return;
+    const list = listRef.current;
+    const lookaheadIndex = Math.min(
+      filtered.length - 1,
+      Math.max(0, selected + directionRef.current * 2)
+    );
+    const target = itemRefs.current[lookaheadIndex];
+    if (!list || !target) return;
+
+    const listRect = list.getBoundingClientRect();
+    const targetRect = target.getBoundingClientRect();
+    const top = paletteScrollTop({
+      current: list.scrollTop,
+      clientHeight: list.clientHeight,
+      scrollHeight: list.scrollHeight,
+      targetTop: list.scrollTop + targetRect.top - listRect.top,
+      targetBottom: list.scrollTop + targetRect.bottom - listRect.top,
+      direction: directionRef.current
+    });
+    const destination = lookaheadIndex === 0 ? 0 : top;
+    if (Math.abs(destination - list.scrollTop) < 1) return;
+    const reduced = window.matchMedia?.(
+      '(prefers-reduced-motion: reduce)'
+    ).matches;
+    list.scrollTo?.({ top: destination, behavior: reduced ? 'auto' : 'smooth' });
+  }, [filtered.length, open, selected]);
 
   if (!open) return null;
 
@@ -141,11 +191,13 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
     }
     if (event.key === 'ArrowDown') {
       event.preventDefault();
+      directionRef.current = 1;
       setSelected((current) => Math.min(filtered.length - 1, current + 1));
       return;
     }
     if (event.key === 'ArrowUp') {
       event.preventDefault();
+      directionRef.current = -1;
       setSelected((current) => Math.max(0, current - 1));
       return;
     }
@@ -181,7 +233,15 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
           <kbd className="kbd">Esc</kbd>
         </div>
 
-        <ul className="cmdk__list" role="listbox" aria-label="Comandi">
+        <ul
+          ref={listRef}
+          className="cmdk__list"
+          role="listbox"
+          aria-label="Comandi"
+          onMouseMove={() => {
+            lastPointerMoveRef.current = Date.now();
+          }}
+        >
           {filtered.length === 0 && (
             <li className="cmdk__group" role="presentation">
               Nessun comando corrisponde alla ricerca.
@@ -198,11 +258,27 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
                   </p>
                 )}
                 <button
+                  ref={(node) => {
+                    itemRefs.current[index] = node;
+                  }}
                   type="button"
                   role="option"
                   aria-selected={index === selected}
                   className="cmdk__item"
-                  onMouseEnter={() => setSelected(index)}
+                  onMouseEnter={() => {
+                    // Lo scorrimento sotto un mouse fermo genera mouseenter:
+                    // solo un movimento reale del puntatore può chiedere
+                    // ulteriore anticipo, altrimenti la lista scapperebbe.
+                    directionRef.current =
+                      Date.now() - lastPointerMoveRef.current < 120
+                        ? index > selected
+                          ? 1
+                          : index < selected
+                            ? -1
+                            : 0
+                        : 0;
+                    setSelected(index);
+                  }}
                   onClick={() => execute(command)}
                 >
                   <span className="cmdk__item-key" aria-hidden="true">
