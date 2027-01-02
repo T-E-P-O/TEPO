@@ -578,6 +578,7 @@ html.rail-collapsed {
   color: var(--on-band);
   background: var(--surface-band);
   border-bottom: 1px solid var(--band-rule);
+  margin-bottom: calc(var(--space-3) - var(--space-5));
 }
 .page-head::before {
   content: "";
@@ -589,7 +590,7 @@ html.rail-collapsed {
 .page-head__eyebrow {
   color: var(--band-label);
   font-size: calc((1 - var(--header-compact, 0)) * var(--fs-micro));
-  line-height: calc((1 - var(--header-compact, 0)) * 1.45);
+  line-height: calc(1.45 - var(--header-compact, 0) * 0.45);
   opacity: calc(1 - var(--header-compact, 0));
 }
 .page-head__eyebrow::before {
@@ -604,7 +605,7 @@ html.rail-collapsed {
   color: var(--band-label);
   margin-top: calc((1 - var(--header-compact, 0)) * var(--space-2));
   font-size: calc((1 - var(--header-compact, 0)) * var(--fs-md));
-  line-height: calc((1 - var(--header-compact, 0)) * 1.45);
+  line-height: calc(1.45 - var(--header-compact, 0) * 0.45);
   opacity: calc(1 - var(--header-compact, 0) * 1.4);
 }
 /* Azioni leggibili sul nero in Chiaro e Scuro. */
